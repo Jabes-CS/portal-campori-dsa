@@ -1,0 +1,44 @@
+import test from 'node:test'; import assert from 'node:assert/strict'
+import { criarPortal, layoutBarracas, MAQUETE, PADRAO, TERRENO, BARRACA, ALTURA_MAX, materiais } from '../src/modelo.js'
+import { calcular } from '../src/calculo.js'
+const conta = (p, t) => p.pecas.filter(q => q.tipo === t).length
+
+test('contagem de madeiras igual à maquete', () => {
+  const p = criarPortal(MAQUETE)
+  assert.deepEqual(['pontalete', 'longarina', 'guarda', 'piso', 'pe', 'degrau', 'reforco'].map(t => conta(p, t)), [8, 6, 6, 42, 4, 12, 0])
+  assert.equal(p.pecas.length, 78)
+  assert.equal(criarPortal().pecas.length, 86)
+})
+test('nada passa de 3 m e só pontalete entra no chão', () => {
+  for (const q of criarPortal().pecas) {
+    assert.ok(Math.max(q.a[1], q.b[1]) <= ALTURA_MAX)
+    if (q.tipo === 'pontalete') { assert.equal(q.enterrado, PADRAO.enterro); assert.ok(Math.abs(q.comprimento - PADRAO.altura - PADRAO.enterro) < 1e-9) }
+    else assert.ok(Math.min(q.a[1], q.b[1]) > 0)
+  }
+})
+test('vão central sem pontalete no meio', () => {
+  const p = criarPortal()
+  assert.ok(p.pecas.filter(q => q.tipo === 'pontalete').every(q => Math.abs(q.a[0]) >= PADRAO.vao / 2 - 1e-9))
+})
+test('ordem das bandeiras para quem olha de frente', () => {
+  const b = criarPortal().bandeiras
+  assert.deepEqual(b.map(x => x.id), ['duque-de-caxias', 'sao-paulo', 'brasil', 'desbravadores', 'atalaias-do-reino'])
+  const br = b[2]; assert.ok(Math.abs(br.x + br.largura / 2) < 1e-9); assert.ok(b.every(x => x === br || x.altura < br.altura))
+})
+test('configuração adotada passa em todas as verificações', () => {
+  const c = calcular(criarPortal()); console.log(c.enterroMin.toFixed(2), c.pesoTotal.toFixed(0), c.vento, c.tensaoPublico / 1e6)
+  console.table(c.checks.map(({ nota, ...x }) => x)); assert.ok(c.checks.every(x => x.ok))
+})
+test('cálculo reprova 50 cm de enterro e falta de travamento', () => {
+  assert.ok(!calcular(criarPortal({ enterro: 0.5 })).checks.every(x => x.ok))
+  console.log('vento max 0,5 m:', calcular(criarPortal({ enterro: 0.5 })).ventoMax, '| 1,0 m:', calcular(criarPortal()).ventoMax)
+  const s = calcular(criarPortal({ reforco: false })); console.log('sem X enterro', s.enterroMin); assert.ok(!s.checks.every(x => x.ok))
+})
+test('barracas cabem no terreno e não se sobrepõem', () => {
+  const b = layoutBarracas(); console.log('barracas', b.length)
+  for (const t of b) { assert.ok(Math.abs(t.x) + BARRACA.largura / 2 <= TERRENO.frente / 2); assert.ok(Math.abs(t.z) + BARRACA.fundo / 2 <= TERRENO.lateral / 2) }
+  for (let i = 0; i < b.length; i++) for (let j = 0; j < i; j++) assert.ok(Math.abs(b[i].x - b[j].x) >= BARRACA.largura || Math.abs(b[i].z - b[j].z) >= BARRACA.fundo)
+})
+test('lista de materiais soma todas as peças', () => {
+  const m = materiais(criarPortal()); console.log(m); assert.equal(m.madeiras.reduce((s, x) => s + x.qtd, 0), 86)
+})
