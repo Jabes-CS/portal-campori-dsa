@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Portal do acampamento | Campori DSA 2027</title>
+  <meta name="description" content="Portal 3D do acampamento dos clubes Duque de Caxias e Atalaias do Reino: clique em cada madeira e veja o tamanho.">
+  <meta name="theme-color" content="#13271f">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2313271f'/%3E%3Cpath d='M6 28V5M12 28V5M20 28V5M26 28V5M3 13h26M3 9h26' stroke='%23e8b04a' stroke-width='3'/%3E%3C/svg%3E">
+</head>
+<body>
+  <div id="cena" aria-label="Portal em 3D. Arraste para girar, role para aproximar, clique em uma madeira para ver a medida."></div>
+
+  <header class="titulo">
+    <h1>Portal do acampamento</h1>
+    <p>Duque de Caxias e Atalaias do Reino<br>Campori DSA, Barretos, janeiro de 2027</p>
+  </header>
+
+  <aside class="painel" id="painel">
+    <button class="puxador" id="puxador" aria-expanded="true" aria-controls="conteudo">Recolher painel</button>
+    <nav class="abas" role="tablist">
+      <button role="tab" data-aba="pecas" aria-selected="true">Peças</button>
+      <button role="tab" data-aba="ajustes" aria-selected="false">Ajustes</button>
+      <button role="tab" data-aba="calculo" aria-selected="false">Cálculo</button>
+      <button role="tab" data-aba="compras" aria-selected="false">Compras</button>
+    </nav>
+    <div class="conteudo" id="conteudo" role="tabpanel"></div>
+  </aside>
+
+  <div class="barra">
+    <div class="vistas" role="group" aria-label="Vistas">
+      <button data-vista="portal" aria-pressed="true">Portal</button>
+      <button data-vista="frente">Frente</button>
+      <button data-vista="lateral">Lateral</button>
+      <button data-vista="entrada">Entrada</button>
+      <button data-vista="solo">Enterrado</button>
+      <button data-vista="terreno">Terreno</button>
+      <button data-vista="topo">De cima</button>
+    </div>
+    <div class="chaves" role="group" aria-label="Mostrar na cena">
+      <label><input type="checkbox" data-ver="cotas" checked>Medidas</label>
+      <label><input type="checkbox" data-ver="bandeiras" checked>Bandeiras</label>
+      <label><input type="checkbox" data-ver="barracas" checked>Barracas</label>
+      <label><input type="checkbox" data-ver="pessoa" checked>Pessoa 1,70 m</label>
+      <label class="vento">Vento<input type="range" id="vento" min="0" max="100" value="60" aria-label="Força do vento"></label>
+    </div>
+  </div>
+
+  <div class="carga" id="carga">Montando o portal…</div>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

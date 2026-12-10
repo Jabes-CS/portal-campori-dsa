@@ -137,8 +137,8 @@ export function criarPortal(params = {}) {
 
   // --- bandeiras, na ordem de quem olha de frente
   const zb = zf + r + D.guarda + 0.04
-  const hBr = Math.min(0.9, ygc - p.passagem), h = Math.min(hBr * 0.86, 0.8)
-  const bandeira = (id, nome, x) => ({ id, nome, x, y: p.altura - 0.05, z: zb, altura: h, largura: h / 0.7, modo: 'mastro' })
+  const hBr = Math.min(0.9, ygc - p.passagem), h = Math.min(hBr * 0.86, p.altura - pisoTorre - 0.04) // acima do piso, para voar livre
+  const bandeira = (id, nome, x) => ({ id, nome, x, y: p.altura - 0.02, z: zb, altura: h, largura: h / 0.7, modo: 'mastro' })
   const bandeiras = [
     bandeira('duque-de-caxias', 'Clube Duque de Caxias', -xe),
     bandeira('sao-paulo', 'Estado de São Paulo', -xi),
