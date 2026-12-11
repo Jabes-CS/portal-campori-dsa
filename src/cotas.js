@@ -2,6 +2,7 @@
 import * as THREE from 'three'
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js'
 import { TERRENO } from './modelo.js'
+import { BASES, LIXEIRA, SAPATEIRA, criarLixeira, criarSapateira } from './moveis.js'
 
 export const metros = (v, c = 2) => v.toFixed(c).replace('.', ',') + ' m'
 const mat = new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false })
@@ -47,4 +48,25 @@ export function cotasTerreno(grupo) {
   const X = TERRENO.frente / 2, Z = TERRENO.lateral / 2
   cota(grupo, [-X, 0.05, Z + 2.6], [X, 0.05, Z + 2.6], `Frente ${metros(TERRENO.frente)}`, [0, 0, 0.3], { esp: 0.025 })
   cota(grupo, [X + 1, 0.05, -Z], [X + 1, 0.05, Z], `Lateral ${metros(TERRENO.lateral)}`, [0.3, 0, 0], { esp: 0.025 })
+}
+
+// Medidas da sapateira e da lixeira, cada uma em seu grupo.
+export function cotasMoveis(cena) {
+  const g = {}
+  for (const k of ['sapateira', 'lixeira']) {
+    g[k] = new THREE.Group()
+    g[k].position.set(BASES[k][0], 0, BASES[k][1])
+    cena.add(g[k])
+  }
+  const S = SAPATEIRA, o = { esp: 0.004 }, m = criarSapateira().medidas, w = m.largura / 2, f = m.fundo / 2, x = S.meioX + 0.2, xe = -w - 0.14
+  cota(g.sapateira, [-w, 0.13, f + 0.12], [w, 0.13, f + 0.12], `Largura ${metros(m.largura)}`, [0, 0.04, 0], o)
+  cota(g.sapateira, [xe, 0.13, -f], [xe, 0.13, f], `Fundo ${metros(m.fundo)}`, [0.04, 0, 0], o)
+  cota(g.sapateira, [x, 0, S.meioZ], [x, S.altura, S.meioZ], `Altura ${metros(S.altura)}`, [0.04, 0, 0], o)
+  cota(g.sapateira, [xe, S.primeiro + S.passo, S.meioZ], [xe, S.primeiro + 2 * S.passo, S.meioZ], `Entre andares ${metros(S.passo)}`, [0.04, 0, 0], o)
+  const t = 0.8 - LIXEIRA.enterro, c = criarLixeira().cestos[1], p = { esp: 0.003 }
+  cota(g.lixeira, [-0.45, 0.12, 0.32], [0.45, 0.12, 0.32], 'Largura 0,90 m', [0, 0.025, 0], p)
+  cota(g.lixeira, [0.53, 0.12, -0.2], [0.53, 0.12, 0.2], 'Fundo 0,40 m', [0.025, 0, 0], p)
+  cota(g.lixeira, [-0.53, 0, 0.16], [-0.53, t, 0.16], `Altura ${metros(t)}`, [0.025, 0, 0], p)
+  cota(g.lixeira, [c.x, c.topo - c.altura, 0.21], [c.x, c.topo, 0.21], `Saco ${metros(c.altura)}`, [0.025, 0, 0], p)
+  return g
 }

@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { BARRACA, TERRENO } from './modelo.js'
-import { aleatorio } from './texturas.js'
+import { aleatorio, nylon } from './texturas.js'
 
 const W = BARRACA.largura / 2 - 0.12, F = BARRACA.fundo / 2 - 0.12, H = BARRACA.altura
 
@@ -21,7 +21,9 @@ function malha(u0, u1, v0, v1, nu, nv, o, filtro, arco) {
   for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) {
     if (filtro && !filtro((i + 0.5) / nu, (j + 0.5) / nv)) continue
     const k = j * (nu + 1) + i
-    ix.push(k, k + nu + 1, k + 1, k + 1, k + nu + 1, k + nu + 2)
+    // a emenda dos triângulos acompanha as varetas cruzadas, para o vinco sair liso
+    if (((i + 0.5) / nu - 0.5) * ((j + 0.5) / nv - 0.5) > 0) ix.push(k, k + nu + 1, k + nu + 2, k, k + nu + 2, k + 1)
+    else ix.push(k, k + nu + 1, k + 1, k + 1, k + nu + 1, k + nu + 2)
   }
   const g = new THREE.BufferGeometry()
   g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3))
@@ -35,18 +37,24 @@ const linha = (pts, r, n = 40) => new THREE.TubeGeometry(new THREE.CatmullRomCur
 export function criarBarracas(cena, posicoes) {
   const N = posicoes.length, grupo = new THREE.Group()
   const saia = (u, v) => Math.max(Math.abs(u - 0.5), Math.abs(v - 0.5)) > 0.476
-  const varetas = [1, -1].map(s => linha(Array.from({ length: 25 }, (_, i) => { const t = -1 + i / 12; return sup(t * 0.995, s * t * 0.995, 0.015) }), 0.011, 60))
+  const varetas = [1, -1].map(s => linha(Array.from({ length: 25 }, (_, i) => { const t = -1 + i / 12; return sup(t * 0.995, s * t * 0.995, 0.03) }), 0.011, 90))
   const cordas = [], estacas = []
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
     const f = [sx * (W + 0.1), 0.03, sz * (F + 0.1)], e = new THREE.CylinderGeometry(0.008, 0.006, 0.16, 5)
     cordas.push(linha([sup(sx * 0.72, sz * 0.72, 0.02), f], 0.004, 2))
     e.translate(f[0], 0.06, f[2]); estacas.push(e)
   }
+  const tecido = nylon()
+  tecido.repeat.set(5, 5)
+  // zíper em volta da porta e no meio dela
+  const porta = (u, w) => sup(u, w, 0.02), arco = u => 0.5 + 0.495 * Math.abs(u / 0.36) ** 3 * 0.9
+  const ziper = [linha(Array.from({ length: 33 }, (_, i) => { const u = -0.36 + 0.72 * i / 32; return porta(u, arco(u)) }), 0.007, 80), linha(Array.from({ length: 14 }, (_, i) => porta(0, 0.5 + 0.49 * i / 13)), 0.005, 30)]
   const mat = o => new THREE.MeshStandardMaterial({ roughness: 0.72, side: THREE.DoubleSide, ...o })
   const partes = [
-    [malha(-1, 1, -1, 1, 32, 32, 0), mat()],
-    [malha(-0.36, 0.36, 0.5, 0.995, 26, 22, 0.012, null, true), mat({ color: 0x2a3136 })],
-    [malha(-1, 1, -1, 1, 42, 42, 0.015, saia), mat({ color: 0x3a4146 })],
+    [malha(-1, 1, -1, 1, 56, 56, 0), mat({ bumpMap: tecido, bumpScale: 0.15, roughness: 0.65 })],
+    [malha(-0.36, 0.36, 0.5, 0.995, 34, 30, 0.012, null, true), mat({ color: 0x2a3136, roughness: 0.85 })],
+    [mergeGeometries(ziper), mat({ color: 0xc9c4b4, roughness: 0.5 })],
+    [malha(-1, 1, -1, 1, 84, 84, 0.015, saia), mat({ color: 0x3a4146 })],
     [mergeGeometries(varetas), mat({ color: 0xd9d4c6 })],
     [mergeGeometries(cordas), mat({ color: 0xf2efe6 })],
     [mergeGeometries(estacas), mat({ color: 0xc9ccd0, metalness: 0.6, roughness: 0.4 })],

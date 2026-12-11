@@ -30,7 +30,7 @@ export function criarBandeiras(portal) {
       new THREE.MeshStandardMaterial({ map: tex(b.id), side: THREE.DoubleSide, roughness: 0.74 }),
     )
     m.position.set(b.x, b.y, b.z)
-    m.castShadow = m.receiveShadow = true
+    m.castShadow = true
     m.frustumCulled = false
     m.userData.bandeira = b
     grupo.add(m)

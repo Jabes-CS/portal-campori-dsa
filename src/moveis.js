@@ -99,3 +99,55 @@ export function sombrite() {
   const forcaVento = 0.613 * (60 / 3.6) ** 2 * 0.5 * 0.5 * area
   return { largura, fundo, area, ponto, forcaVento, meio: ponto(0, 0)[1] }
 }
+
+// ---------- fichas: o que aparece ao clicar em cada parte
+export const REFLETOR = { altura: 4.15, potencia: 100 }
+const FUNCOES = {
+  'lixeira|Pé': 'Fica fincado no chão e segura as barras de cima.',
+  'lixeira|Travessa': 'Liga a frente ao fundo e separa os dois sacos.',
+  'lixeira|Barra comprida': 'Une os três pares de pés e segura a boca dos sacos.',
+  'lixeira|Saco de lixo': 'Preso pela boca nos bambus. Sai para ser trocado.',
+  'sapateira|Pontalete fino': 'Coluna fincada no chão. Segura os três andares e o varal.',
+  'sapateira|Braço do X': 'Cruza com outro bambu e forma as duas rampas do andar.',
+  'sapateira|Barra do cruzamento': 'Passa embaixo do encontro do X e trava um lado no outro.',
+  'sapateira|Apoio do sapato': 'A sola do sapato encosta aqui.',
+  'sapateira|Trava do sapato': 'Fica mais alta na ponta da rampa e não deixa o sapato cair.',
+  'sapateira|Barra do varal': 'Fecha o topo da sapateira e também serve para pendurar roupa.',
+  'sapateira|Ponta do varal': 'As cordas do varal são amarradas aqui.',
+  'sapateira|Corda do varal': 'Para toalhas e roupas leves.',
+  'sombrite|Pontalete do sombrite': 'Coluna de canto que segura o pano e um refletor.',
+  'sombrite|Refletor': 'Ilumina o acampamento à noite, virado para dentro da área.',
+}
+export const BASES = { lixeira: [LIXEIRA.x, LIXEIRA.z], sapateira: [SAPATEIRA.x, SAPATEIRA.z], sombrite: [0, 0] }
+
+function numerar(movel, pecas) {
+  const n = {}
+  return pecas.map(q => {
+    const grupo = `${movel}|${q.nome}`
+    n[q.nome] = (n[q.nome] || 0) + 1
+    return { ...q, movel, grupo, numero: n[q.nome], id: `${grupo}|${n[q.nome]}`, enterrado: Math.max(0, -Math.min(q.a[1], q.b[1])), funcao: FUNCOES[grupo] }
+  })
+}
+const LIX = criarLixeira(), SAP = criarSapateira()
+export const PECAS = {
+  lixeira: numerar('lixeira', LIX.pecas),
+  sapateira: numerar('sapateira', [...SAP.pecas, ...SAP.linhas.map(l => peca('Corda do varal', [-l.x, l.y, l.z], [l.x, l.y, l.z], 0.007, 'corda'))]),
+  sombrite: numerar('sombrite', [-1, 1].flatMap(x => [SOMBRITE.z0, SOMBRITE.z1].map(z => peca('Pontalete do sombrite', [x * SOMBRITE.x, -SOMBRITE.enterro, z], [x * SOMBRITE.x, SOMBRITE.altura, z], SOMBRITE.d, 'madeira')))),
+}
+const cm = v => `${(v * 100).toFixed(0)} cm`, m2 = v => `${v.toFixed(2).replace('.', ',')} m`
+export const SACOS = LIX.cestos.map((c, i) => ({
+  movel: 'lixeira', nome: 'Saco de lixo', numero: i + 1, id: `saco|${i}`, grupo: 'lixeira|Saco de lixo', funcao: FUNCOES['lixeira|Saco de lixo'],
+  grande: `${(c.largura * 100).toFixed(0)} × ${(c.fundo * 100).toFixed(0)} cm`, legenda: 'abertura de cima', centro: [c.x, c.topo + 0.1, 0], etiqueta: `Saco com ${cm(c.altura)} de altura`,
+  linhas: [['Altura do saco', cm(c.altura)], ['Volume aproximado', `${Math.round(c.largura * c.fundo * c.altura * 900)} litros`], ['Lado', i ? 'Direito' : 'Esquerdo']],
+}))
+export const SAPATOS = SAP.sapatos.map((p, i) => ({
+  movel: 'sapateira', nome: p.modelo === 'tenis' ? 'Par de tênis' : 'Par de chinelos', numero: '', id: `sapato|${i}`, grupo: 'sapateira|sapato',
+  grande: `Nº ${p.numero}`, legenda: 'número usado na conta', centro: [p.x, p.y + 0.13, p.z - p.lado * 0.1], etiqueta: `Nº ${p.numero}, ${cm(p.L)}`,
+  linhas: [['Comprimento da sola', `${(p.L * 100).toFixed(1).replace('.', ',')} cm`], ['Largura do par', cm(2 * p.w)], ['Fileira', p.lado > 0 ? 'Da frente' : 'De trás']],
+}))
+export const REFLETORES = PECAS.sombrite.map((q, i) => ({
+  movel: 'sombrite', nome: 'Refletor', numero: i + 1, id: `refletor|${i}`, grupo: 'sombrite|Refletor', funcao: FUNCOES['sombrite|Refletor'],
+  grande: `${REFLETOR.potencia} W`, legenda: 'LED, potência sugerida', centro: [q.a[0] * 0.985, REFLETOR.altura + 0.3, q.a[2]], etiqueta: `Refletor a ${m2(REFLETOR.altura)}`,
+  pos: [q.a[0] - Math.sign(q.a[0]) * 0.17, REFLETOR.altura, q.a[2]], mira: [Math.sign(q.a[0]) * 4.5, 0.2, q.a[2] < 0 ? -3.2 : 1.6],
+  linhas: [['Altura do chão', m2(REFLETOR.altura)], ['Preso em', `Pontalete ${i + 1} do sombrite`], ['Proteção', 'IP65 ou maior, contra chuva']],
+}))

@@ -10,17 +10,18 @@ export function aleatorio(seed) {
   }
 }
 
-const tela = (w, h) => {
-  const c = document.createElement('canvas')
-  c.width = w; c.height = h
-  return [c, c.getContext('2d')]
+const tela = (w, h, k = 2) => {
+  const c = document.createElement('canvas'), g = c.getContext('2d')
+  c.width = w * k; c.height = h * k
+  g.scale(k, k)
+  return [c, g]
 }
 
 function textura(c, cor = true) {
   const t = new THREE.CanvasTexture(c)
   if (cor) t.colorSpace = THREE.SRGBColorSpace
   t.wrapS = t.wrapT = THREE.RepeatWrapping
-  t.anisotropy = 8
+  t.anisotropy = 16
   return t
 }
 
@@ -121,7 +122,7 @@ export function bambu() {
 
 // Rótulo simples de embalagem ou placa.
 export function rotulo(texto, fundo, frente, w, h, fonte = 'Barlow Condensed', corpo = h * 0.72) {
-  const [c, g] = tela(w, h), t = textura(c)
+  const [c, g] = tela(w, h, 3), t = textura(c)
   const pintar = () => {
     g.fillStyle = fundo; g.fillRect(0, 0, w, h)
     if (h > w) { g.fillStyle = 'rgba(255,255,255,.2)'; g.beginPath(); g.arc(w / 2, h * 0.68, w * 0.3, 0, 7); g.fill() }
@@ -136,11 +137,48 @@ export function rotulo(texto, fundo, frente, w, h, fonte = 'Barlow Condensed', c
 
 // Malha furada do sombrite, usada como transparência.
 export function trama() {
-  const [c, g] = tela(128, 128)
-  g.fillStyle = '#6a6a6a'; g.fillRect(0, 0, 128, 128)
-  for (let i = 0; i < 16; i++) {
-    g.fillStyle = '#b4b4b4'; g.fillRect(i * 8, 0, 4, 128)
-    g.fillStyle = 'rgba(200,200,200,.5)'; g.fillRect(0, i * 8, 128, 3)
+  const [c, g] = tela(256, 256, 2)
+  g.fillStyle = '#909090'; g.fillRect(0, 0, 256, 256)
+  for (let i = 0; i < 32; i++) {
+    g.fillStyle = 'rgba(185,185,185,.8)'; g.fillRect(i * 8, 0, 4, 256)
+    g.fillStyle = 'rgba(190,190,190,.35)'; g.fillRect(0, i * 8, 256, 3)
   }
   return textura(c, false)
+}
+
+// Nylon das barracas: quadriculado fino do tecido, usado como relevo.
+export function nylon() {
+  const r = aleatorio(41), [c, g] = tela(256, 256)
+  g.fillStyle = '#9a9a9a'; g.fillRect(0, 0, 256, 256)
+  for (let i = 0; i < 900; i++) { g.fillStyle = `rgba(${r() > 0.5 ? '255,255,255' : '0,0,0'},${r() * 0.05})`; g.beginPath(); g.ellipse(r() * 256, r() * 256, 4 + r() * 22, 2 + r() * 8, r() * 3, 0, 7); g.fill() }
+  g.strokeStyle = 'rgba(235,235,235,.55)'; g.lineWidth = 1.2
+  for (let i = 0; i <= 16; i++) { g.beginPath(); g.moveTo(i * 16, 0); g.lineTo(i * 16, 256); g.moveTo(0, i * 16); g.lineTo(256, i * 16); g.stroke() }
+  return textura(c, false)
+}
+
+// Ramo com folhas sobre fundo transparente.
+export function folhagem() {
+  const r = aleatorio(63), [c, g] = tela(256, 256), [b, gb] = tela(256, 256)
+  // cor e recorte separados: a borda das folhas não pega preto nem branco do fundo
+  g.fillStyle = '#56752e'; g.fillRect(0, 0, 256, 256)
+  gb.fillStyle = '#000'; gb.fillRect(0, 0, 256, 256)
+  for (let i = 0; i < 80; i++) {
+    const a = r() * 6.3, d = Math.sqrt(r()) * 92, x = 128 + Math.cos(a) * d, y = 128 + Math.sin(a) * d, L = 24 + r() * 20, t = i / 80
+    g.save(); g.translate(x, y); g.rotate(a + (r() - 0.5) * 1.8)
+    g.fillStyle = `rgb(${52 + t * 48 + r() * 22},${80 + t * 62 + r() * 24},${24 + t * 22 + r() * 12})`
+    gb.save(); gb.setTransform(g.getTransform()); gb.fillStyle = '#fff'
+    for (const q of [g, gb]) { q.beginPath(); q.moveTo(-L / 2, 0); q.quadraticCurveTo(0, -L * 0.42, L / 2, 0); q.quadraticCurveTo(0, L * 0.42, -L / 2, 0); q.fill() }
+    gb.restore()
+    g.strokeStyle = 'rgba(190,205,120,.35)'; g.lineWidth = 0.6; g.beginPath(); g.moveTo(-L / 2, 0); g.lineTo(L / 2, 0); g.stroke()
+    g.restore()
+  }
+  return { map: textura(c), alphaMap: textura(b, false) }
+}
+
+// Brilho em volta de uma lâmpada acesa.
+export function brilho() {
+  const [c, g] = tela(128, 128), d = g.createRadialGradient(64, 64, 0, 64, 64, 64)
+  for (const [p, a] of [[0, 1], [0.15, 0.5], [0.5, 0.1], [1, 0]]) d.addColorStop(p, `rgba(255,236,196,${a})`)
+  g.fillStyle = d; g.fillRect(0, 0, 128, 128)
+  return textura(c)
 }

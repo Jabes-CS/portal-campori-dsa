@@ -6,6 +6,7 @@ import { TERRENO, BARRACA } from './modelo.js'
 import { TENDA } from './moveis.js'
 import { aleatorio } from './texturas.js'
 import { SOL, COVA } from './ambiente.js'
+import { LUZES_GLSL } from './clima.js'
 
 const MASCARA = 64 // metros cobertos pela máscara de altura
 const f2 = v => v.toFixed(2)
@@ -69,13 +70,14 @@ export function criarGrama(cena, origem) {
     geo.instanceCount = n
 
     const mat = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide })
+    mat.defines = { GRAMA: '' }
     mat.onBeforeCompile = s => {
       Object.assign(s.uniforms, uni)
       s.vertexShader = s.vertexShader
         .replace('#include <common>', `#include <common>
           attribute vec4 aR; attribute vec3 aP;
           uniform float uT, uVento, uRecorte; uniform vec3 uFoco; uniform vec4 uDedo;
-          uniform sampler2D uMascara; uniform vec3 uOrigem, uSolDir; varying vec3 vFio;`)
+          uniform sampler2D uMascara; uniform vec3 uOrigem, uSolDir; varying vec3 vFio, vRefletor; varying float vPano;${LUZES_GLSL}`)
         .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = vec3(0., 1., 0.);')
         .replace('#include <begin_vertex>', `
           const float LADO = ${lado.toFixed(1)};
@@ -118,9 +120,12 @@ export function criarGrama(cena, origem) {
           verde = mix(verde * vec3(1.2, 1.02, .8), verde, dentro);
           float th = dot(T, normalize(uSolDir + olho));
           float brilho = pow(max(1. - th * th, 0.), 18.) * smoothstep(.2, 1., s);
+          // sombra do pano e refletores: uma conta por fio, não por pixel
+          vec3 pe = vec3(raiz.x, .06, raiz.y);
+          vPano = sombraDoPano(pe, uSolDir); vRefletor = refletoresNoChao(pe);
           vFio = verde * mix(.38, 1.35, smoothstep(0., 1., s)) + vec3(.16, .17, .07) * brilho;`)
       s.fragmentShader = s.fragmentShader
-        .replace('#include <common>', '#include <common>\nvarying vec3 vFio;')
+        .replace('#include <common>', '#include <common>\nvarying vec3 vFio, vRefletor; varying float vPano;')
         .replace('#include <color_fragment>', 'diffuseColor.rgb = vFio;')
         .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize((viewMatrix * vec4(0., 1., 0., 0.)).xyz);')
     }
@@ -128,6 +133,7 @@ export function criarGrama(cena, origem) {
     const mesh = new THREE.Mesh(geo, mat)
     mesh.frustumCulled = false
     mesh.receiveShadow = true
+    mesh.renderOrder = 5 // depois dos objetos: não gasta com grama escondida
     mesh.raycast = () => {}
     mesh.userData.n = n
     cena.add(mesh)

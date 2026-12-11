@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { TERRENO } from './modelo.js'
-import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
-import { aleatorio, ruido } from './texturas.js'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { aleatorio, folhagem, ruido } from './texturas.js'
 
 export const SOL = new THREE.Vector3(-0.55, 0.74, 0.62).normalize()
 // Recorte do solo em volta do portal (relativo à origem do portal).
@@ -19,15 +19,17 @@ export function criarAmbiente(cena, origem) {
   sol.shadow.mapSize.set(4096, 4096)
   sol.shadow.bias = -0.0003
   sol.shadow.normalBias = 0.018
+  sol.shadow.radius = 1.6
   cena.add(hemi, sol, sol.target)
 
-  // --- céu com nuvens leves
+  // --- céu: dia, noite e chuva
+  const uCeu = { t: { value: 0 }, sol: { value: SOL }, uNoite: { value: 0 }, uChuva: { value: 0 }, uChao: { value: 0 } }
   const ceu = new THREE.Mesh(new THREE.SphereGeometry(400, 32, 20), new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false,
-    uniforms: { t: { value: 0 }, sol: { value: SOL } },
+    uniforms: uCeu,
     vertexShader: 'varying vec3 d; void main(){ d = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
     fragmentShader: `
-      varying vec3 d; uniform float t; uniform vec3 sol;
+      varying vec3 d; uniform float t, uNoite, uChuva, uChao; uniform vec3 sol;
       float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3. - 2.*f);
         return mix(mix(h(i), h(i + vec2(1,0)), f.x), mix(h(i + vec2(0,1)), h(i + vec2(1,1)), f.x), f.y); }
@@ -40,12 +42,32 @@ export function criarAmbiente(cena, origem) {
         vec2 q = v.xz / (y + .16) * 1.3 + vec2(t * .006, 0.);
         float k = smoothstep(.50, .78, fbm(q)) * smoothstep(.02, .22, y);
         c = mix(c, vec3(.96, .97, .98) - .16 * fbm(q * 2.1 + 3.), k * .85);
+        if (uNoite > .001) { // estrelas e lua
+        vec3 no = mix(vec3(.018, .032, .07), vec3(.003, .007, .022), pow(y, .5));
+        vec3 g3 = v * 190., ce = floor(g3), fr = fract(g3) - .5;
+        float sorte = h(ce.xy + ce.z * 17.3);
+        no += vec3(.85, .92, 1.) * step(.994, sorte) * smoothstep(.32, .0, length(fr)) * (.5 + .5 * sin(t * (1. + sorte * 3.) + sorte * 900.)) * smoothstep(.02, .25, y) * 1.3;
+        vec3 L = normalize(vec3(.40, .34, -.85));
+        float m = dot(v, L);
+        float disco = smoothstep(.99925, .99945, m);
+        no = mix(no, vec3(.95, .93, .84) * (.72 + .4 * n(v.xy * 130.)), disco);
+        no += vec3(.35, .42, .6) * (pow(max(m, 0.), 900.) * .5 + pow(max(m, 0.), 60.) * .07);
+        no = mix(no, vec3(.030, .040, .066), k * .6 * (1. - disco * .5));
+        c = mix(c, no, uNoite); }
+        if (uChuva > .001) { // céu fechado
+        float nu = fbm(v.xz / (y + .25) * 1.6 + vec2(t * .02, 0.));
+        vec3 ch = mix(mix(vec3(.42, .47, .51), vec3(.20, .23, .27) + nu * .16, smoothstep(0., .35, y)), mix(vec3(.012, .017, .026), vec3(.006, .009, .015) + nu * .012, smoothstep(0., .35, y)), uNoite);
+        c = mix(c, ch, uChuva * .97); }
+        if (uChao > .5 && v.y < 0.) c = mix(c, mix(vec3(.10, .15, .04), vec3(.004, .006, .004), uNoite) * (1. - .4 * uChuva), smoothstep(0., -.12, v.y));
         gl_FragColor = vec4(c, 1.);
         #include <colorspace_fragment>
       }`,
   }))
   ceu.raycast = () => {}
+  ceu.renderOrder = 10 // por último: só pinta onde nada cobre
   cena.add(ceu)
+  const cenaCeu = new THREE.Scene()
+  cenaCeu.add(new THREE.Mesh(ceu.geometry, ceu.material))
 
   // --- chão
   const uRecorte = { value: 0 }, uOrigem = { value: origem }
@@ -70,6 +92,7 @@ export function criarAmbiente(cena, origem) {
   const chao = new THREE.Mesh(new THREE.PlaneGeometry(500, 500), matChao)
   chao.rotation.x = -Math.PI / 2
   chao.receiveShadow = true
+  chao.renderOrder = 6
   cena.add(chao)
 
   // --- cova: caixa de terra vista por dentro
@@ -90,38 +113,38 @@ export function criarAmbiente(cena, origem) {
   cova.geometry.clearGroups()
   cena.add(cova)
 
-  // --- árvores ao redor
-  const r = aleatorio(21), N = 90, C = 9
-  const base = new THREE.IcosahedronGeometry(1, 4)
-  base.deleteAttribute('uv'); base.deleteAttribute('normal')
-  const folhas = mergeVertices(base), pos = folhas.attributes.position
-  const v = new THREE.Vector3(), e = new THREE.Vector3()
-  for (let i = 0; i < pos.count; i++) {
-    v.fromBufferAttribute(pos, i)
-    const k = 1 + 0.15 * Math.sin(v.x * 6 + v.y * 5) * Math.cos(v.z * 7 - v.y * 4) + 0.1 * Math.sin(v.x * 15 + v.z * 13) * Math.sin(v.y * 14 - v.z * 6)
-    pos.setXYZ(i, v.x * k, v.y * k * 0.85, v.z * k)
-  }
-  folhas.computeVertexNormals()
-  const copas = new THREE.InstancedMesh(folhas, new THREE.MeshLambertMaterial(), N * C)
-  const troncos = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.16, 0.28, 1, 7), new THREE.MeshLambertMaterial({ color: 0x6b5037 }), N)
-  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), cor = new THREE.Color()
-  for (let i = 0; i < N; i++) {
-    const a = i / N * Math.PI * 2 + r() * 0.1, d = 46 + r() * 50
-    const x = Math.cos(a) * d * 1.15, z = Math.sin(a) * d, h = 5 + r() * 5, tom = r()
-    troncos.setMatrixAt(i, m.compose(v.set(x, h * 0.3, z), q.identity(), e.set(1, h * 0.65, 1)))
-    for (let k = 0; k < C; k++) {
-      const s = h * (0.13 + r() * 0.12), an = k * 2.4, afasta = h * 0.1 * Math.sqrt(k)
-      q.setFromEuler(new THREE.Euler(r() * 3, r() * 3, 0))
-      v.set(x + Math.cos(an) * afasta, h * (0.58 + r() * 0.3), z + Math.sin(an) * afasta)
-      copas.setMatrixAt(i * C + k, m.compose(v, q, e.set(s, s, s)))
-      copas.setColorAt(i * C + k, cor.setHSL(0.235 + tom * 0.06, 0.38 + r() * 0.12, 0.2 + r() * 0.09))
+  // --- árvores ao redor: copa feita de ramos com folhas recortadas
+  const r = aleatorio(21), N = 96, VAR = 3
+  const v = new THREE.Vector3(), e = new THREE.Vector3(), q = new THREE.Quaternion(), m = new THREE.Matrix4(), cor = new THREE.Color()
+  const matFolha = new THREE.MeshLambertMaterial({ ...folhagem(), alphaTest: 0.24, alphaToCoverage: true, side: THREE.DoubleSide, vertexColors: true })
+  const matTronco = new THREE.MeshLambertMaterial({ color: 0x6b5037 })
+  const copa = () => {
+    const l = [], blocos = Array.from({ length: 7 }, (_, i) => [Math.cos(i * 2.4) * 0.17 * Math.sqrt(i), 0.62 + r() * 0.22 - i * 0.012, Math.sin(i * 2.4) * 0.17 * Math.sqrt(i), 0.15 + r() * 0.07])
+    for (const [bx, by, bz, br] of blocos) for (let k = 0; k < 26; k++) {
+      v.set(r() - 0.5, (r() - 0.5) * 0.9, r() - 0.5).normalize()
+      const p = new THREE.PlaneGeometry(0.2, 0.2), raio = br * (0.6 + r() * 0.45)
+      p.applyQuaternion(q.setFromEuler(new THREE.Euler(r() * 6, r() * 6, r() * 6))).translate(bx + v.x * raio, by + v.y * raio * 0.85, bz + v.z * raio)
+      // luz arredondada: a normal aponta para fora da copa
+      const nx = v.x * 0.7 + bx, ny = v.y * 0.7 + 0.25, nz = v.z * 0.7 + bz, no = p.attributes.normal, t = 0.55 + 0.45 * Math.min(1, Math.max(0, v.y * 0.6 + 0.5)), cs = []
+      for (let i = 0; i < 4; i++) { e.set(nx, ny, nz).normalize(); no.setXYZ(i, e.x, e.y, e.z); cs.push(t, t, t) }
+      p.setAttribute('color', new THREE.Float32BufferAttribute(cs, 3)); l.push(p)
     }
+    return mergeGeometries(l)
   }
-  copas.raycast = troncos.raycast = () => {}
-  cena.add(copas, troncos)
+  const galho = (x, z, h) => { const g = new THREE.CylinderGeometry(0.008, 0.018, h, 6).translate(0, h / 2, 0); g.rotateZ(-x * 1.6).rotateX(z * 1.6); return g.translate(0, 0.38, 0) }
+  const tronco = mergeGeometries([new THREE.CylinderGeometry(0.02, 0.038, 0.62, 9).translate(0, 0.31, 0), galho(0.4, 0.2, 0.32), galho(-0.4, 0.25, 0.3), galho(0.1, -0.45, 0.3)])
+  const copas = Array.from({ length: VAR }, () => new THREE.InstancedMesh(copa(), matFolha, N / VAR)), troncos = new THREE.InstancedMesh(tronco, matTronco, N)
+  for (let i = 0; i < N; i++) {
+    const a = i / N * Math.PI * 2 + r() * 0.1, d = 46 + r() * 50, h = 6.5 + r() * 5
+    m.compose(v.set(Math.cos(a) * d * 1.15, 0, Math.sin(a) * d), q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), r() * 6.3), e.set(h * (0.9 + r() * 0.35), h, h * (0.9 + r() * 0.35)))
+    troncos.setMatrixAt(i, m)
+    const c = copas[i % VAR], j = Math.floor(i / VAR)
+    c.setMatrixAt(j, m); c.setColorAt(j, cor.setHSL(0.22 + r() * 0.07, 0.25 + r() * 0.2, 0.62 + r() * 0.2))
+  }
+  for (const o of [...copas, troncos]) { o.raycast = () => {}; cena.add(o) }
 
   return {
-    sol, chao,
+    sol, chao, hemi, uCeu, cenaCeu,
     atualizar(t) { ceu.material.uniforms.t.value = t },
     // o fundo da cova fica na ponta dos pontaletes
     recortar(v, prof) { uRecorte.value = v ? 1 : 0; cova.visible = v; cova.scale.y = prof; cova.position.y = -prof / 2 - 0.002 },

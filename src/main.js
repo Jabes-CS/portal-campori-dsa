@@ -14,10 +14,11 @@ import { criarGrama } from './grama.js'
 import { montarPortal } from './portal3d.js'
 import { criarBandeiras } from './bandeiras.js'
 import { criarBarracas, criarCerca, criarPessoa } from './acampamento.js'
+import { TEMPO, criarClima } from './clima.js'
 import { criarMoveis } from './moveis3d.js'
 import { BARRACA } from './modelo.js'
-import { LIXEIRA, SAPATEIRA, SOMBRITE, TENDA } from './moveis.js'
-import { cotasPortal, cotasTerreno, metros } from './cotas.js'
+import { BASES, LIXEIRA, SAPATEIRA, SOMBRITE, TENDA } from './moveis.js'
+import { cotasMoveis, cotasPortal, cotasTerreno, metros } from './cotas.js'
 import { criarUI } from './ui.js'
 
 const el = document.getElementById('cena')
@@ -30,7 +31,12 @@ gl.shadowMap.enabled = true
 gl.shadowMap.type = THREE.PCFShadowMap
 gl.toneMapping = THREE.ACESFilmicToneMapping
 gl.toneMappingExposure = 0.92
-let proporcao = Math.min(devicePixelRatio, celular() ? 1.5 : 2)
+// em tela comum, desenha um pouco maior e reduz; nunca cai muito abaixo da resolução da tela
+const piso = Math.min(devicePixelRatio, 1.5)
+let proporcao = Math.min(Math.max(devicePixelRatio, 1.25), 2)
+// a cena quase não muda: as sombras só são refeitas quando algo se move
+gl.shadowMap.autoUpdate = false
+const sombras = () => { gl.shadowMap.needsUpdate = true }
 gl.setPixelRatio(proporcao)
 el.append(gl.domElement)
 const rot = new CSS2DRenderer()
@@ -47,10 +53,12 @@ const ORIGEM = new THREE.Vector3(0, 0, TERRENO.lateral / 2 - 1.1)
 const vagas = layoutBarracas()
 const ambiente = criarAmbiente(cena, ORIGEM)
 const grama = criarGrama(cena, ORIGEM)
-if (celular()) grama.qualidade(0.5)
+if (celular()) grama.qualidade(0.45)
 const barracas = criarBarracas(cena, vagas)
 const cerca = criarCerca(cena, 3.6)
 const moveis = criarMoveis(cena)
+const clima = criarClima({ gl, cena, ambiente, moveis, sombras })
+const gMoveis = cotasMoveis(cena)
 const gPortal = new THREE.Group()
 gPortal.position.copy(ORIGEM)
 const gCotas = new THREE.Group(), gTerreno = new THREE.Group(), gAlvo = new THREE.Group()
@@ -64,7 +72,7 @@ cotasTerreno(gTerreno)
 const S = {
   params: { ...PADRAO }, portal: null, calculo: null, selecionada: null, tipo: null,
   nBarracas: vagas.length, maxBarracas: vagas.length,
-  ver: { cotas: true, bandeiras: true, barracas: true, pessoa: true, sombrite: true }, limpo: false, item: null, tendaAberta: false, vista: 'portal', vento: 0.6, cova: false,
+  ver: { cotas: true, bandeiras: true, barracas: true, pessoa: true, sombrite: true }, limpo: false, clima: { noite: false, chuva: false }, item: null, tendaAberta: false, vista: 'portal', vento: 0.6, cova: false,
 }
 let p3d, b3d
 
@@ -77,7 +85,7 @@ function reconstruir() {
   b3d = criarBandeiras(S.portal)
   gPortal.add(p3d.grupo, b3d.grupo)
   const lista = eraBandeira ? S.portal.bandeiras.map(b => ({ ...b, bandeira: true })) : S.portal.pecas
-  S.selecionada = lista.find(q => q.id === id) || null
+  if (!S.selecionada?.movel) S.selecionada = lista.find(q => q.id === id) || null
   grama.pintar(S.ver.barracas ? vagas.slice(0, S.nBarracas) : [], S.portal)
   aplicar()
 }
@@ -90,6 +98,7 @@ function pintar() {
     const cor = sel ? 0xff5a1a : tipo ? TIPOS[q.tipo].cor : 0xffffff
     for (const x of m.material) { x.emissive.set(cor); x.emissiveIntensity = sel ? 0.5 : tipo ? 0.42 : sobre ? 0.16 : 0 }
   }
+  moveis.pintar((q, m) => S.selecionada?.id === q.id ? [0xff5a1a, 0.6] : S.tipo === q.grupo ? [0xff5a1a, 0.5] : emCima === m ? [0xffffff, 0.14] : null)
 }
 function marcarAlvo() {
   gAlvo.traverse(o => { if (o.isCSS2DObject) o.element.remove(); else if (o.isMesh) o.geometry.dispose() })
@@ -103,8 +112,12 @@ function marcarAlvo() {
     l.position.set(...pos); gAlvo.add(l)
   }
   if (q.bandeira) return
+  // móveis têm origem própria; o portal fica na origem deste grupo
+  if (q.movel) gAlvo.position.set(BASES[q.movel][0], 0, BASES[q.movel][1] - ORIGEM.z)
+  else gAlvo.position.set(0, 0, 0)
+  if (q.centro) return etiqueta(q.etiqueta, q.centro)
   const meio = q.a.map((v, i) => (v + q.b[i]) / 2)
-  if (!q.enterrado) return etiqueta(metros(q.comprimento), [meio[0], meio[1] + 0.14, meio[2]])
+  if (!q.enterrado) return etiqueta(metros(q.comprimento), [meio[0], meio[1] + (q.movel ? 0.05 : 0.14), meio[2]])
   // mostra a parte enterrada mesmo com o chão na frente
   const m = new THREE.Mesh(new THREE.CylinderGeometry(q.d / 2, q.d / 2, q.enterrado, 20), fantasma)
   m.position.set(q.a[0], -q.enterrado / 2, q.a[2]); m.renderOrder = 10; m.raycast = () => {}
@@ -117,11 +130,14 @@ function aplicar() {
   const longe = S.vista === 'terreno' || S.vista === 'topo'
   b3d.grupo.visible = S.ver.bandeiras
   barracas.grupo.visible = S.ver.barracas
-  moveis.sombrite.visible = S.ver.sombrite
+  for (const g of moveis.sombrite) g.visible = S.ver.sombrite
+  TEMPO[0] = S.ver.sombrite ? 1 : 0; clima.refletores()
+  sombras()
   pessoa.visible = S.ver.pessoa && !S.cova
   cotasPortal(gCotas, S.portal, S.cova)
   const verEtiqueta = (g, v) => { g.visible = v; g.traverse(o => { if (o.isCSS2DObject) o.visible = v }) }
   verEtiqueta(gCotas, S.ver.cotas && !S.limpo && !longe && !DENTRO.has(S.vista))
+  for (const k in gMoveis) verEtiqueta(gMoveis[k], S.ver.cotas && !S.limpo && S.vista === k)
   verEtiqueta(gTerreno, S.ver.cotas && !S.limpo && longe)
   cerca.visible = !S.cova
   ambiente.recortar(S.cova, S.params.enterro); grama.recortar(S.cova)
@@ -142,7 +158,7 @@ const VISTAS = {
   andar: [[0, 1.6, 3.4], [0, 1.52, 2.6]],
   tenda: [[0, 1.6, 4.6], [0, 1.15, 0.2]].map(noCampo),
   aberta: [[0, 1.5, 2.55], [0, 0.95, 0]].map(noCampo),
-  sapateira: [[SAPATEIRA.x - 1.5, 1.75, 2.5], [SAPATEIRA.x, 0.95, SAPATEIRA.z]].map(noCampo),
+  sapateira: [[SAPATEIRA.x - 1.55, 1.8, 2.75], [SAPATEIRA.x - 0.05, 0.82, SAPATEIRA.z]].map(noCampo),
   lixeira: [[LIXEIRA.x + 0.75, 1.35, 1.35], [LIXEIRA.x, 0.36, LIXEIRA.z]].map(noCampo),
 }
 const DENTRO = new Set(['andar', 'tenda', 'sapateira', 'lixeira']), CARTAO = { tenda: 1, sapateira: 1, lixeira: 1 }
@@ -151,6 +167,8 @@ const afastar = () => { const a = areaUtil(); return Math.max(1, 1.5 * a.h / a.w
 function vista(nome, direto) {
   pararDeAndar()
   if (S.item && S.item !== nome) mostrarItem(null)
+  // a peça de um móvel só faz sentido na vista dele
+  if (S.selecionada?.movel && S.selecionada.movel !== nome) { S.selecionada = null; ui.desenhar(S) }
   S.vista = nome
   const cova = nome === 'solo'
   if (cova !== S.cova) S.cova = cova
@@ -168,14 +186,23 @@ let pendente = false
 const ui = criarUI({
   redimensionar: () => redimensionar(),
   selecionar,
-  tipo(t) { S.tipo = t; S.selecionada = null; aplicar(); ui.desenhar(S) },
+  tipo(t) {
+    S.tipo = t; S.selecionada = null
+    const movel = t?.includes('|') && t.split('|')[0]
+    if (movel && S.vista !== movel) vista(movel); else aplicar()
+    ui.desenhar(S)
+  },
+  clima(k) {
+    if (k === 'chuva') S.clima.chuva = !S.clima.chuva; else S.clima.noite = k === 'noite'
+    ui.clima(S.clima); clima.mudar(S.clima.noite, S.clima.chuva, calmo)
+  },
   parametros(p) {
     Object.assign(S.params, p)
     if (pendente) return
     pendente = true
     requestAnimationFrame(() => { pendente = false; reconstruir() })
   },
-  barracas(n) { S.nBarracas = n; barracas.quantidade(n); grama.pintar(S.ver.barracas ? vagas.slice(0, n) : [], S.portal) },
+  barracas(n) { S.nBarracas = n; barracas.quantidade(n); sombras(); grama.pintar(S.ver.barracas ? vagas.slice(0, n) : [], S.portal) },
   vista,
   ver(k, v) { S.ver[k] = v; if (k === 'barracas') grama.pintar(v ? vagas.slice(0, S.nBarracas) : [], S.portal); aplicar() },
   vento(v) { S.vento = v },
@@ -192,7 +219,7 @@ function selecionar(q) {
   if (q && S.item) mostrarItem(null)
   S.selecionada = q; S.tipo = null
   aplicar()
-  if (q && !S.limpo) { ui.expandir(); ui.abrir('pecas') } else ui.desenhar(S, true)
+  if (q && !S.limpo) { ui.expandir(); ui.abrir(q.movel ? 'moveis' : 'pecas') } else { ui.desenhar(S, true); if (S.limpo) ui.cartao(q) }
 }
 
 // ---------- ponteiro
@@ -204,12 +231,34 @@ function mirar(e) {
   raio.setFromCamera(mouse, camera)
 }
 function acertar() {
-  const alvos = [...p3d.malhas.values(), ...moveis.alvos]
+  const alvos = [...p3d.malhas.values(), ...moveis.malhas, ...moveis.caixas]
   if (S.ver.bandeiras) alvos.push(...b3d.lista.map(x => x.m))
-  if (S.ver.sombrite) alvos.push(...moveis.postes)
+  if (S.ver.sombrite) alvos.push(...moveis.alto)
   if (S.ver.barracas) alvos.push(barracas.caixa)
-  const a = raio.intersectObjects(alvos, false)[0]
-  return a?.object === barracas.caixa ? undefined : a
+  // a caixa de um móvel só vale se o clique não pegar nenhuma peça dele
+  let caixa
+  for (const { object: m, instanceId } of raio.intersectObjects(alvos, false)) {
+    const u = m.userData
+    if (m === barracas.caixa) break
+    if (u.item === 'tenda') return caixa || { m, item: 'tenda' }
+    if (u.item) { caixa ||= { m, item: u.item }; continue }
+    if (u.lista) return { m, q: u.lista[instanceId] }
+    return u.bandeira ? { m, q: { ...u.bandeira, bandeira: true } } : { m, q: u.peca }
+  }
+  return caixa && (porPerto(caixa.item) || caixa)
+}
+// dedo grosso, bambu fino: aceita a peça que passar a até 4 cm do toque
+const segA = new THREE.Vector3(), segB = new THREE.Vector3()
+function porPerto(movel) {
+  let melhor = 0.04 ** 2, achou
+  const [bx, bz] = BASES[movel]
+  for (const m of moveis.malhas) {
+    const q = m.userData.peca
+    if (q?.movel !== movel || !q.a) continue
+    const d = raio.ray.distanceSqToSegment(segA.set(q.a[0] + bx, q.a[1], q.a[2] + bz), segB.set(q.b[0] + bx, q.b[1], q.b[2] + bz))
+    if (d < melhor) { melhor = d; achou = { m, q } }
+  }
+  return achou
 }
 let ultimo = null
 gl.domElement.addEventListener('pointermove', e => { ultimo = e; moveu = true })
@@ -220,8 +269,8 @@ gl.domElement.addEventListener('pointerup', e => {
   if (!baixou || Math.hypot(e.clientX - baixou[0], e.clientY - baixou[1]) > 6) { baixou = null; return }
   baixou = null
   mirar(e)
-  const m = acertar()?.object
-  if (m?.userData.item) { if (S.selecionada || S.tipo) selecionar(null); mostrarItem(m.userData.item) } else if (m) selecionar(m.userData.peca || { ...m.userData.bandeira, bandeira: true })
+  const a = acertar()
+  if (a?.item) { if (S.selecionada || S.tipo) selecionar(null); mostrarItem(a.item) } else if (a) selecionar(a.q)
   else { if (S.item) mostrarItem(null); if (S.selecionada || S.tipo) selecionar(null) }
 })
 function passarPonteiro() {
@@ -231,8 +280,8 @@ function passarPonteiro() {
   const p = raio.ray.intersectPlane(chao0, toque)
   dedo = p && camera.position.distanceTo(p) < 18 ? p : null
   if (baixou || ultimo.pointerType === 'touch') return
-  const m = acertar()?.object, novo = m?.userData.peca ? m : null
-  el.classList.toggle('apontando', !!m)
+  const a = acertar(), novo = a?.m.userData.peca ? a.m : null
+  el.classList.toggle('apontando', !!a)
   if (novo !== emCima) { emCima = novo; pintar() }
 }
 
@@ -328,17 +377,21 @@ addEventListener('resize', redimensionar)
 
 // ---------- qualidade automática
 let quadros = 0, inicio = 0, nivel = 0
+// Placa lenta perde fios de grama e detalhe de sombra antes de perder nitidez.
 const NIVEIS = [
-  () => { proporcao = Math.min(proporcao, 1.25); gl.setPixelRatio(proporcao) },
-  () => grama.qualidade(0.55),
-  () => { proporcao = 1; gl.setPixelRatio(1); const s = ambiente.sol.shadow; s.mapSize.set(2048, 2048); s.map?.dispose(); s.map = null },
-  () => { grama.qualidade(0.28); proporcao = 0.8; gl.setPixelRatio(proporcao) },
+  () => grama.qualidade(0.65),
+  () => { proporcao = Math.max(piso, Math.min(proporcao, 1.5)); gl.setPixelRatio(proporcao) },
+  () => { grama.qualidade(0.4); const s = ambiente.sol.shadow; s.mapSize.set(2048, 2048); s.map?.dispose(); s.map = null; sombras() },
+  () => { proporcao = Math.max(1, piso * 0.85); gl.setPixelRatio(proporcao) },
 ]
+let lentos = 0
 function medir(agora) {
   if (document.hidden || !inicio) { inicio = agora; quadros = 0; return }
-  if (++quadros < 50) return
+  if (++quadros < 40) return
   const ms = (agora - inicio) / quadros
-  if (ms > 26 && nivel < NIVEIS.length) { NIVEIS[nivel++](); document.documentElement.dataset.qualidade = nivel }
+  // só age se continuar lento, para não reagir a um engasgo
+  lentos = ms > 30 ? lentos + 1 : 0
+  if (lentos >= 2 && nivel < NIVEIS.length) { NIVEIS[nivel++](); lentos = 0; document.documentElement.dataset.qualidade = nivel }
   inicio = agora; quadros = 0
 }
 
@@ -361,7 +414,8 @@ gl.setAnimationLoop(agora => {
     if (voo.t === 1) voo = null
   }
   andar(dt)
-  moveis.tenda.atualizar(dt, calmo)
+  if (moveis.tenda.mexendo) { moveis.tenda.atualizar(dt, calmo); sombras() }
+  clima.atualizar(dt, t)
   orbita.update()
   if (!S.cova && camera.position.y < 0.12) camera.position.y = 0.12
   passarPonteiro()
@@ -370,5 +424,6 @@ gl.setAnimationLoop(agora => {
   grama.atualizar(t, vento, camera, dedo)
   gl.render(cena, camera); rot.render(cena, camera)
   if (++quente === 3) ui.pronto()
+  if (quente === 30) sombras() // já com as bandeiras abertas pelo vento
   if (quente > 60) medir(agora)
 })

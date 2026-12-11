@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { TENDA, LIXEIRA, SAPATEIRA, SOMBRITE, criarLixeira, criarSapateira, sombrite } from './moveis.js'
-import { madeira, bambu, aleatorio, rotulo, trama } from './texturas.js'
+import { TENDA, LIXEIRA, SAPATEIRA, SOMBRITE, criarLixeira, criarSapateira, sombrite, PECAS, SACOS, SAPATOS, REFLETORES } from './moveis.js'
+import { madeira, bambu, brilho, aleatorio, rotulo, trama } from './texturas.js'
 
 const Y = new THREE.Vector3(0, 1, 0)
 const M = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.75, ...o })
@@ -25,7 +25,7 @@ function malha(grupo, geo, mat, pos, rot) {
 // Vara entre dois pontos. No bambu, um anel saltado a cada nó.
 function vara(q, r) {
   const L = q.comprimento, bam = q.mat === 'bambu', hs = bam ? Math.round(L / 0.03) : 4
-  const g = new THREE.CylinderGeometry(q.d / 2, q.d / 2, L, 10, hs), p = g.attributes.position, uv = g.attributes.uv, f = r()
+  const g = new THREE.CylinderGeometry(q.d / 2, q.d / 2, L, 18, hs), p = g.attributes.position, uv = g.attributes.uv, f = r()
   for (let i = 0; i < p.count; i++) {
     const t = p.getY(i) / 0.27 + f, n = Math.abs(t - Math.round(t)), k = bam ? 1 + 0.13 * Math.exp(-((n / 0.05) ** 2)) : 1
     p.setX(i, p.getX(i) * k); p.setZ(i, p.getZ(i) * k)
@@ -37,10 +37,13 @@ function vara(q, r) {
 }
 function varas(grupo, pecas, seed) {
   const r = aleatorio(seed), C = comuns()
-  for (const mat of ['bambu', 'madeira']) {
-    const l = pecas.filter(q => q.mat === mat)
-    if (l.length) malha(grupo, mergeGeometries(l.map(q => vara(q, r))), C[mat])
-  }
+  return pecas.filter(q => q.mat !== 'corda').map(q => clicavel(malha(grupo, vara(q, r), C[q.mat]), q))
+}
+// Devolve o clique à malha e guarda nela a ficha da peça.
+function clicavel(m, q) {
+  delete m.raycast
+  m.userData.peca = q
+  return m
 }
 const fio = (pts, r, n = 12) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(...p))), n, r, 5)
 
@@ -48,7 +51,7 @@ const fio = (pts, r, n = 12) => new THREE.TubeGeometry(new THREE.CatmullRomCurve
 function amarras(grupo, nos) {
   const voltas = []
   for (const s of [-1, 1]) for (const k of [-1, 0, 1]) {
-    const t = new THREE.TorusGeometry(1, 0.17, 5, 16)
+    const t = new THREE.TorusGeometry(1, 0.17, 7, 26)
     t.rotateY(Math.PI / 2 + s * 0.75).translate(k * 0.24, 0, -k * s * 0.24); voltas.push(t)
   }
   const im = new THREE.InstancedMesh(mergeGeometries(voltas), comuns().azul, nos.length), m = new THREE.Matrix4()
@@ -80,7 +83,7 @@ function instancias(grupo, geo, mat, lista) {
 function montarTenda(cena) {
   const g = new THREE.Group(), R = TENDA.lado / 2, H = TENDA.parede, r = aleatorio(4)
   g.position.set(TENDA.x, 0, TENDA.z)
-  const lona = M(0xf1ebdc, { emissive: 0x4a4538, side: THREE.DoubleSide, roughness: 0.85 }), metal = M(0xb9c0c4, { metalness: 0.6, roughness: 0.4 }), faixa = M(0xc8552d, { side: THREE.DoubleSide })
+  const lona = M(0xf1ebdc, { side: THREE.DoubleSide, roughness: 0.85 }), metal = M(0xb9c0c4, { metalness: 0.6, roughness: 0.4 }), faixa = M(0xc8552d, { side: THREE.DoubleSide })
   // pano pregueado: largura w a partir de x = 0
   const pano = (w, pregas, amp) => {
     const p = new THREE.PlaneGeometry(w, H, pregas * 8, 6).translate(w / 2, H / 2, 0), a = p.attributes.position
@@ -155,6 +158,8 @@ function montarTenda(cena) {
   return {
     g, alvo: alvo(g, 'tenda', TENDA.lado, H + 0.4, TENDA.lado, [0, (H + 0.4) / 2, 0]),
     abrir(v) { meta = v ? 1 : 0 },
+    noite(k) { lona.emissive.setRGB(0.07 - 0.02 * k, 0.06 - 0.026 * k, 0.04 - 0.024 * k) },
+    get mexendo() { return agora !== meta },
     atualizar(dt, direto) {
       if (agora === meta) return
       agora = direto ? meta : THREE.MathUtils.clamp(agora + Math.sign(meta - agora) * dt / 0.9, 0, 1)
@@ -168,14 +173,14 @@ function montarTenda(cena) {
 function montarLixeira(cena) {
   const g = new THREE.Group(), L = criarLixeira()
   g.position.set(LIXEIRA.x, 0, LIXEIRA.z)
-  varas(g, L.pecas, 8)
+  const malhas = varas(g, PECAS.lixeira, 8)
   const topo = 0.8 - LIXEIRA.enterro, nos = []
   for (const x of [-0.4, 0, 0.4]) for (const s of [-1, 1]) nos.push([x, topo - 0.06, s * 0.16, 0.042])
   amarras(g, nos)
   const saco = M(0x3f7fb8, { side: THREE.DoubleSide, roughness: 0.35 }), r = aleatorio(12)
-  for (const c of L.cestos) {
+  for (const [ic, c] of L.cestos.entries()) {
     // boca retangular presa nos bambus, fundo arredondado
-    const NU = 40, NV = 14, p = [], ix = []
+    const NU = 72, NV = 28, p = [], ix = []
     for (let j = 0; j <= NV; j++) for (let i = 0; i <= NU; i++) {
       const a = i / NU * Math.PI * 2, v = j / NV, C = Math.cos(a), S = Math.sin(a), e = 0.35 + v * 0.45
       const k = v < 0.75 ? 1 - 0.06 * v : Math.sqrt(Math.max(0, 1 - ((v - 0.75) / 0.25) ** 2)) * 0.955
@@ -185,14 +190,14 @@ function montarLixeira(cena) {
     for (let j = 0; j < NV; j++) for (let i = 0; i < NU; i++) { const k = j * (NU + 1) + i; ix.push(k, k + 1, k + NU + 1, k + 1, k + NU + 2, k + NU + 1) }
     const geo = new THREE.BufferGeometry()
     geo.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); geo.setIndex(ix); geo.computeVertexNormals()
-    malha(g, geo, saco)
+    malhas.push(clicavel(malha(g, geo, saco), SACOS[ic]))
     const organico = c.x < 0, cores = organico ? ['#4f8f2f', '#6fae3a', '#8a6a35', '#3f7528'] : ['#e8e4da', '#c8313f', '#2c79c4', '#d9a441']
     instancias(g, organico ? new THREE.IcosahedronGeometry(0.035, 0) : new THREE.BoxGeometry(0.07, 0.05, 0.045), M(0xffffff), Array.from({ length: 46 }, () => ({
       p: [c.x + (r() - 0.5) * 0.21, c.topo - 0.16 + r() * 0.05, (r() - 0.5) * 0.15], r: [r() * 6, r() * 6, r() * 6], c: cores[Math.floor(r() * 4)],
     })))
   }
   cena.add(g)
-  return { g, alvo: alvo(g, 'lixeira', 1, 0.7, 0.5, [0, 0.35, 0]) }
+  return { g, malhas, alvo: alvo(g, 'lixeira', 1, 0.7, 0.5, [0, 0.35, 0]) }
 }
 
 // ---------- sapateira com varal
@@ -223,7 +228,8 @@ function geoSapatos() {
 function montarSapateira(cena) {
   const g = new THREE.Group(), S = criarSapateira(), geo = geoSapatos(), r = aleatorio(77), C = comuns()
   g.position.set(SAPATEIRA.x, 0, SAPATEIRA.z)
-  varas(g, S.pecas, 3); amarras(g, S.nos)
+  const malhas = varas(g, PECAS.sapateira, 3), pares = []
+  amarras(g, S.nos)
   const partes = { sola: [], solaC: [], cabedal: [], boca: [], cadarco: [], tira: [] }
   const X = new THREE.Vector3(1, 0, 0), m = new THREE.Matrix4(), q = new THREE.Quaternion(), cs = Math.cos(SAPATEIRA.angulo), sn = Math.sin(SAPATEIRA.angulo)
   const ct = ['#26323a', '#c8313f', '#2c5fa8', '#e7e3d8', '#4b4f54', '#3f7d55', '#1b1b1d', '#d98a2b'], cc = ['#1d1d20', '#1f4f9a', '#c8313f', '#2f7d4f']
@@ -233,6 +239,7 @@ function montarSapateira(cena) {
       const ny = new THREE.Vector3(0, cs, p.lado * sn), nz = new THREE.Vector3(0, -sn, p.lado * cs)
       X.crossVectors(ny, nz); q.setFromRotationMatrix(m.makeBasis(X, ny, nz))
       const M4 = new THREE.Matrix4().compose(new THREE.Vector3(p.x + s * p.w / 2, p.y, p.z), q, new THREE.Vector3(p.L, p.L, p.L))
+      if (s > 0) pares.push(new THREE.Matrix4().compose(new THREE.Vector3(p.x, p.y, p.z), q, new THREE.Vector3(2 * p.w, p.L * 0.3, p.L)))
       if (p.modelo === 'tenis') { partes.sola.push([M4, '#efece4']); partes.cabedal.push([M4, cor]); partes.boca.push([M4, '#121214']); partes.cadarco.push([M4, '#f4f1ea']) } else { partes.solaC.push([M4, cor]); partes.tira.push([M4, '#f0ead8']) }
     }
   })
@@ -243,10 +250,16 @@ function montarSapateira(cena) {
     im.castShadow = im.receiveShadow = true; im.raycast = () => {}
     g.add(im)
   }
+  // caixa invisível em volta de cada par, para o clique
+  const caixas = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, -0.5), new THREE.MeshBasicMaterial({ visible: false }), pares.length)
+  pares.forEach((mm, i) => caixas.setMatrixAt(i, mm))
+  caixas.userData.lista = SAPATOS
+  g.add(caixas); malhas.push(caixas)
   // varal: cordas e algumas peças penduradas
-  malha(g, mergeGeometries(S.linhas.map(l => fio([[-l.x, l.y, l.z], [0, l.y - 0.02, l.z], [l.x, l.y, l.z]], 0.0035))), C.corda)
+  const cordas = PECAS.sapateira.filter(q => q.mat === 'corda')
+  S.linhas.forEach((l, i) => malhas.push(clicavel(malha(g, fio([[-l.x, l.y, l.z], [0, l.y - 0.02, l.z], [l.x, l.y, l.z]], 0.0035, 24), C.corda), cordas[i])))
   const pendurar = (x, w, h, l, cor) => {
-    const p = new THREE.PlaneGeometry(w, 2 * h, 12, 20), a = p.attributes.position
+    const p = new THREE.PlaneGeometry(w, 2 * h, 40, 40), a = p.attributes.position
     for (let i = 0; i < a.count; i++) {
       const s = a.getY(i), d = Math.abs(s)
       a.setXYZ(i, a.getX(i), -d, Math.sign(s) * Math.min(0.012, d) + 0.012 * Math.sin(a.getX(i) * 22 + x * 9) * d / h)
@@ -258,42 +271,69 @@ function montarSapateira(cena) {
   pendurar(-0.62, 0.5, 0.36, l3, '#e7e3d8'); pendurar(0.1, 0.42, 0.32, l3, '#2c79c4'); pendurar(0.68, 0.3, 0.22, l3, '#c8552d')
   pendurar(0.45, 0.48, 0.35, l1, '#d9a441'); pendurar(-0.4, 0.4, 0.3, l0, '#3f7d55'); pendurar(-0.3, 0.26, 0.2, l2, '#f1ebdc')
   cena.add(g)
-  return { g, alvo: alvo(g, 'sapateira', SAPATEIRA.largura, SAPATEIRA.altura, 0.9, [0, SAPATEIRA.altura / 2, 0]) }
+  return { g, malhas, alvo: alvo(g, 'sapateira', SAPATEIRA.largura, SAPATEIRA.altura, 0.9, [0, SAPATEIRA.altura / 2, 0]) }
 }
 
 // ---------- sombrite
 function montarSombrite(cena) {
   const g = new THREE.Group(), S = SOMBRITE, s = sombrite(), NU = 48, NV = 28
-  const postes = []
-  for (const x of [-1, 1]) for (const z of [S.z0, S.z1]) {
-    postes.push({ a: [x * S.x, -S.enterro, z], b: [x * S.x, S.altura, z], d: S.d, comprimento: S.altura + S.enterro, mat: 'madeira' })
-  }
-  varas(g, postes, 15)
+  const malhas = varas(g, PECAS.sombrite, 15)
   const geo = new THREE.PlaneGeometry(2, 2, NU, NV), p = geo.attributes.position, uv = geo.attributes.uv
   for (let i = 0; i < p.count; i++) {
     const a = s.ponto(p.getX(i), p.getY(i))
-    p.setXYZ(i, ...a); uv.setXY(i, a[0] * 2, a[2] * 2)
+    p.setXYZ(i, ...a); uv.setXY(i, a[0], a[2])
   }
   geo.computeVertexNormals()
   const pano = malha(g, geo, new THREE.MeshLambertMaterial({ color: 0x1a2226, alphaMap: trama(), transparent: true, side: THREE.DoubleSide, depthWrite: false }))
-  pano.receiveShadow = false
-  // a sombra é meia-luz: metade dos raios passa pela malha
-  pano.customDepthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide })
-  pano.customDepthMaterial.onBeforeCompile = sh => {
-    sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'void main() {\nif (mod(floor(gl_FragCoord.x) + floor(gl_FragCoord.y), 2.) < .5) discard;')
-  }
+  pano.receiveShadow = pano.castShadow = false // a sombra do pano é calculada em clima.js
   const borda = []
   for (const k of [-1, 1]) {
     borda.push(fio(Array.from({ length: 17 }, (_, i) => s.ponto(-1 + i / 8, k)), 0.014, 48))
     borda.push(fio(Array.from({ length: 17 }, (_, i) => s.ponto(k, -1 + i / 8)), 0.014, 48))
   }
   malha(g, mergeGeometries(borda), M(0x20282b))
-  const alvos = postes.map(q => alvo(g, 'sombrite', 0.3, S.altura, 0.3, [q.a[0], S.altura / 2, q.a[2]]))
   cena.add(g)
-  return { g, alvos }
+  return { g, malhas }
+}
+
+// ---------- refletores nos pontaletes do sombrite
+function montarRefletores(cena) {
+  const g = new THREE.Group(), malhas = []
+  const corpo = M(0x23282b, { metalness: 0.5, roughness: 0.45 }), vidro = M(0xdfe6ea, { emissive: 0xfff0cf, emissiveIntensity: 0, roughness: 0.2 })
+  const aletas = [new THREE.BoxGeometry(0.34, 0.26, 0.05)]
+  for (let i = -5; i <= 5; i++) aletas.push(new THREE.BoxGeometry(0.008, 0.22, 0.05).translate(i * 0.028, 0, -0.045))
+  const halo = new THREE.SpriteMaterial({ map: brilho(), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0, fog: false })
+  for (const q of REFLETORES) {
+    const r = new THREE.Group(), [x, y, z] = q.pos, px = Math.sign(x) * SOMBRITE.x
+    r.position.set(x, y, z); r.lookAt(...q.mira)
+    malhas.push(clicavel(malha(r, mergeGeometries(aletas), corpo), q))
+    malha(r, new THREE.PlaneGeometry(0.3, 0.22), vidro, [0, 0, 0.027])
+    const s = new THREE.Sprite(halo)
+    s.position.z = 0.12; s.scale.setScalar(1.5); s.raycast = () => {}
+    r.add(s); g.add(r)
+    // alça com duas abraçadeiras no pontalete
+    malha(g, new THREE.CylinderGeometry(0.012, 0.012, Math.abs(px - x), 8), corpo, [(px + x) / 2, y - 0.02, z], [0, 0, Math.PI / 2])
+    for (const dy of [-0.09, 0.05]) malha(g, new THREE.TorusGeometry(SOMBRITE.d / 2 + 0.004, 0.008, 6, 24), corpo, [px, y + dy, z], [Math.PI / 2, 0, 0])
+  }
+  cena.add(g)
+  // a luz em si é calculada em clima.js; aqui só o vidro aceso e o brilho
+  return { g, malhas, intensidade(k) { vidro.emissiveIntensity = 5 * k; halo.opacity = 0.85 * k } }
 }
 
 export function criarMoveis(cena) {
-  const tenda = montarTenda(cena), lixeira = montarLixeira(cena), sapateira = montarSapateira(cena), som = montarSombrite(cena)
-  return { tenda, sombrite: som.g, alvos: [tenda.alvo, lixeira.alvo, sapateira.alvo], postes: som.alvos }
+  const tenda = montarTenda(cena), lixeira = montarLixeira(cena), sapateira = montarSapateira(cena), som = montarSombrite(cena), ref = montarRefletores(cena)
+  const trocados = new Map(), malhas = [...lixeira.malhas, ...sapateira.malhas], alto = [...som.malhas, ...ref.malhas]
+  return {
+    tenda, malhas, alto, sombrite: [som.g, ref.g], caixas: [tenda.alvo, lixeira.alvo, sapateira.alvo],
+    luzes(k) { ref.intensidade(k); tenda.noite(k) },
+    // destaque: troca o material compartilhado por uma cópia com brilho
+    pintar(quem) {
+      for (const m of [...malhas, ...alto]) {
+        if (!m.userData.peca) continue
+        const d = quem(m.userData.peca, m), base = trocados.get(m)
+        if (d && !base) { trocados.set(m, m.material); m.material = m.material.clone() }
+        if (d) { m.material.emissive.set(d[0]); m.material.emissiveIntensity = d[1] } else if (base) { m.material.dispose(); m.material = base; trocados.delete(m) }
+      }
+    },
+  }
 }

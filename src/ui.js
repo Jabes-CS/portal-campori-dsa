@@ -1,6 +1,6 @@
 // Painel lateral. Recebe o estado e devolve ações; não conhece Three.js.
 import { TIPOS, PADRAO, MAQUETE, BARRACA, TERRENO, materiais } from './modelo.js'
-import { LIXEIRA, SAPATEIRA, SOMBRITE, TENDA, criarLixeira, criarSapateira, listaDeCorte, sombrite } from './moveis.js'
+import { LIXEIRA, PECAS, REFLETOR, SAPATEIRA, SOMBRITE, TENDA, criarLixeira, criarSapateira, listaDeCorte, sombrite } from './moveis.js'
 import { metros } from './cotas.js'
 
 const $ = s => document.querySelector(s)
@@ -17,8 +17,8 @@ const CAMPOS = [
   ['dPontalete', 'Diâmetro do pontalete', 0.1, 0.2, 0.01, cm],
 ]
 
-const tabela = pecas => `<table><thead><tr><th>Peça</th><th>Ø</th><th>Tamanho</th><th>Qtd.</th></tr></thead><tbody>
-  ${listaDeCorte(pecas).map(x => `<tr><td>${x.nome}</td><td>${cm(x.d)}</td><td>${metros(x.comprimento)}</td><td>${x.qtd}</td></tr>`).join('')}</tbody></table>`
+const tabela = (item, sel, pecas) => `<table class="lista-pecas"><thead><tr><th>Peça</th><th>Ø</th><th>Tamanho</th><th>Qtd.</th></tr></thead><tbody>
+  ${listaDeCorte(pecas).map(x => `<tr><td><button data-tipo="${item}|${x.nome}" aria-pressed="${sel === `${item}|${x.nome}`}">${x.nome}</button></td><td>${cm(x.d)}</td><td>${metros(x.comprimento)}</td><td>${x.qtd}</td></tr>`).join('')}</tbody></table>`
 const SAP = criarSapateira(), LIX = criarLixeira(), SOM = sombrite(), PARES = SAP.sapatos.length
 const CARTOES = {
   tenda: ['Tenda de lanches', 'Bolachas, suco de caixinha, água e copos.'],
@@ -31,17 +31,41 @@ export function criarUI(acoes) {
   const alvo = $('#conteudo')
   let aba = 'pecas', S
 
+  const regua = q => {
+    const ar = q.comprimento - q.enterrado, pct = q.enterrado / q.comprimento * 100
+    return q.enterrado ? `<div class="regua"><span class="ar" style="width:${100 - pct}%">${metros(ar)} acima</span><span class="chao" style="width:${pct}%">${metros(q.enterrado)}</span></div>` : ''
+  }
+  const grossura = d => d < 0.01 ? `${num(d * 1000, 0)} mm` : cm(d)
+  const fichaMovel = () => {
+    const q = S.selecionada
+    if (!q?.movel) return ''
+    let linhas = q.linhas
+    if (!linhas) {
+      const y0 = Math.min(q.a[1], q.b[1]), y1 = Math.max(q.a[1], q.b[1])
+      const kg = Math.PI * q.d ** 2 / 4 * q.comprimento * (q.mat === 'bambu' ? 450 : 800)
+      linhas = [['Material', { bambu: 'Bambu', madeira: 'Madeira roliça', corda: 'Cordão' }[q.mat]], ['Diâmetro', grossura(q.d)],
+        ...(q.enterrado ? [['Acima do chão', metros(q.comprimento - q.enterrado)], ['Dentro da terra', metros(q.enterrado)]] : [['Altura do chão', y1 - y0 > 0.01 ? `${num(y0)} a ${metros(y1)}` : metros(y0)]]),
+        ...(q.mat === 'corda' ? [] : [['Peso estimado', kg < 1 ? `${num(kg * 1000, 0)} g` : `${num(kg, 1)} kg`]]),
+        ['Peças iguais', PECAS[q.movel].filter(x => x.nome === q.nome).length]]
+    }
+    return `<section class="ficha"><h2>${q.nome} ${q.numero}</h2><p>${CARTOES[q.movel][0]}</p>
+      <div class="grande">${q.grande || (q.comprimento < 1 ? cm(q.comprimento) : metros(q.comprimento))}</div><p>${q.legenda || 'comprimento total da peça'}</p>
+      ${q.linhas ? '' : regua(q)}
+      <dl>${linhas.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl>
+      ${q.funcao ? `<p style="margin-top:12px">${q.funcao}</p>` : ''}
+      <button class="botao fechar" data-acao="limpar">Fechar esta peça</button></section>`
+  }
   const ficha = () => {
     const q = S.selecionada
-    if (!q) return ''
+    if (!q || q.movel) return ''
     if (q.bandeira) return `<section class="ficha"><h2>Bandeira: ${q.nome}</h2>
       <div class="grande">${num(q.largura)} × ${num(q.altura)} m</div>
       <dl><dt>Amarrada em</dt><dd>${q.modo === 'mastro' ? 'Pontalete da frente' : 'Guarda-corpo central'}</dd><dt>Borda de cima a</dt><dd>${metros(q.y)} do chão</dd></dl>
       <button class="botao fechar" data-acao="limpar">Voltar para a lista</button></section>`
-    const ar = q.comprimento - q.enterrado, pct = q.enterrado / q.comprimento * 100
+    const ar = q.comprimento - q.enterrado
     return `<section class="ficha"><h2>${TIPOS[q.tipo].nome} ${q.numero}</h2><p>${q.local}</p>
       <div class="grande">${metros(q.comprimento)}</div><p>comprimento total da madeira</p>
-      ${q.enterrado ? `<div class="regua"><span class="ar" style="width:${100 - pct}%">${metros(ar)} acima</span><span class="chao" style="width:${pct}%">${metros(q.enterrado)}</span></div>` : ''}
+      ${regua(q)}
       <dl><dt>Diâmetro</dt><dd>${cm(q.d)}</dd>
       ${q.enterrado ? `<dt>Acima do chão</dt><dd>${metros(ar)}</dd><dt>Dentro da terra</dt><dd>${metros(q.enterrado)}</dd>` : `<dt>Altura do chão</dt><dd>${Math.abs(q.a[1] - q.b[1]) > 0.01 ? `${num(Math.min(q.a[1], q.b[1]))} a ${metros(Math.max(q.a[1], q.b[1]))}` : metros(q.a[1])}</dd>`}
       <dt>Peso estimado</dt><dd>${num(Math.PI * q.d ** 2 / 4 * q.comprimento * 800, 0)} kg</dd></dl>
@@ -52,28 +76,29 @@ export function criarUI(acoes) {
   const telas = {
     pecas() {
       const n = t => S.portal.pecas.filter(q => q.tipo === t).length
-      return `${ficha()}<h2>${S.selecionada ? 'Todas as madeiras' : 'Clique em uma madeira do portal'}</h2>
-        ${S.selecionada ? '' : '<p>Você vê o tamanho de cada uma. Escolha um tipo abaixo para destacar todas as peças iguais.</p>'}
+      return `${ficha()}<h2>${ficha() ? 'Todas as madeiras' : 'Clique em uma madeira do portal'}</h2>
+        ${ficha() ? '' : '<p>Você vê o tamanho de cada uma. Escolha um tipo abaixo para destacar todas as peças iguais.</p>'}
         <ul class="tipos">${Object.entries(TIPOS).filter(([t]) => n(t)).map(([t, i]) => `<li><button data-tipo="${t}" aria-pressed="${S.tipo === t}"><i style="background:${i.cor}"></i>${i.nome}<b>${n(t)}</b></button></li>`).join('')}
         <li class="total"><span>Total de madeiras</span><b>${S.portal.pecas.length}</b></li></ul>
         <p>A maquete tem 78 madeiras${n('reforco') ? '. As 8 do travamento em X são um reforço sugerido pelo cálculo' : ''}.</p>`
     },
     moveis() {
       const bambus = SAP.pecas.filter(q => q.mat === 'bambu'), total = bambus.reduce((s, q) => s + q.comprimento, 0), gente = S.nBarracas * BARRACA.pessoas
-      return `<h2 id="m-sapateira">Sapateira com varal</h2>
+      return `${fichaMovel() || '<p style="margin-bottom:16px">Clique em uma peça na cena para ver o tamanho dela. Clique em um nome abaixo para destacar todas as iguais.</p>'}<h2 id="m-sapateira">Sapateira com varal</h2>
         <p>${metros(SAP.medidas.largura)} de largura, ${metros(SAP.medidas.fundo)} de fundo e ${metros(SAP.medidas.altura)} de altura. Cada andar tem duas rampas cruzadas em X, com uma trava embaixo para o sapato não escorregar.</p>
-        ${tabela(SAP.pecas)}
+        ${tabela('sapateira', S.tipo, SAP.pecas)}
         <p style="margin-top:10px"><strong>${bambus.length} bambus</strong>, ${num(total, 0)} m no total. Os pontaletes entram ${num(SAPATEIRA.enterro * 100, 0)} cm na terra. São ${SAP.nos.length} amarras, cerca de ${SAP.medidas.corda} m de corda, e ${SAP.medidas.varal} m de cordão no varal.</p>
         <h3>Quantos sapatos cabem</h3>
         <p><strong>${PARES} pares</strong>: ${PARES / 6} por fileira, 2 fileiras por andar, ${SAPATEIRA.andares} andares. A conta mistura os números ${[...SAPATEIRA.numeros].sort((a, b) => a - b).join(', ')}.</p>
         ${gente > PARES ? `<div class="aviso"><p>Com as barracas cheias são ${gente} pessoas. Para um par de cada uma, seriam ${Math.ceil(gente / PARES)} sapateiras iguais a esta.</p></div>` : ''}
         <h2 id="m-lixeira" style="margin-top:28px">Lixeira dupla</h2>
-        ${tabela(LIX.pecas)}
+        ${tabela('lixeira', S.tipo, LIX.pecas)}
         <p style="margin-top:10px">Os pés entram ${num(LIXEIRA.enterro * 100, 0)} cm na terra, e a boca fica a ${num((0.8 - LIXEIRA.enterro) * 100, 0)} cm do chão.</p>
         <h2 id="m-tenda" style="margin-top:28px">Tenda de lanches</h2>
         <p>${metros(TENDA.lado)} × ${metros(TENDA.lado)}, parede de ${metros(TENDA.parede)} e ${metros(TENDA.cume)} no ponto mais alto. Lona nos quatro lados, com a frente abrindo para o portal. Mesa de ${metros(TENDA.mesa.largura)} × ${metros(TENDA.mesa.fundo)}.</p>
         <h2 id="m-sombrite" style="margin-top:28px">Sombrite</h2>
         <p>${num(SOM.largura, 1)} × ${num(SOM.fundo, 1)} m, ou <strong>${num(SOM.area, 0)} m²</strong> de tecido. São 4 pontaletes de ${metros(SOMBRITE.altura + SOMBRITE.enterro)}, com ${metros(SOMBRITE.enterro)} na terra. No meio, o pano desce até ${metros(SOM.meio)}.</p>
+        <p style="margin-top:10px"><strong>4 refletores</strong>, um em cada pontalete, a ${metros(REFLETOR.altura)} do chão e virados para dentro. Sugestão: LED de ${REFLETOR.potencia} W, proteção IP65. Acendem no botão Noite.</p>
         <div class="aviso"><p><strong>Só 4 pontaletes não bastam na prática.</strong> Com vento de 60 km/h, um pano deste tamanho pode puxar a estrutura com perto de ${num(SOM.forcaVento / 9810, 0)} toneladas. Quem for montar precisa prever apoios no meio, cabos e estais, com a conta de um engenheiro.</p></div>`
     },
     ajustes() {
@@ -155,6 +180,13 @@ export function criarUI(acoes) {
   function mostrarCartao(item, aberta) {
     cartao.hidden = !item
     if (!item) return
+    if (item.id) {
+      // sem painel na tela, o cartão mostra a medida da peça
+      const q = item, nome = q.bandeira ? `Bandeira ${q.nome}` : `${q.movel ? q.nome : TIPOS[q.tipo].nome} ${q.numero}`
+      const tam = q.bandeira ? `${num(q.largura)} × ${num(q.altura)} m` : q.grande || metros(q.comprimento)
+      cartao.innerHTML = `<button class="x" data-c="fechar" aria-label="Fechar cartão">×</button><h2>${nome}</h2><p><b>${tam}</b>${q.d ? `, Ø ${grossura(q.d)}` : ''}${q.enterrado ? `, com ${metros(q.enterrado)} na terra` : ''}</p>${q.funcao ? `<p>${q.funcao}</p>` : ''}`
+      return
+    }
     const [nome, texto] = CARTOES[item]
     cartao.innerHTML = `<button class="x" data-c="fechar" aria-label="Fechar cartão">×</button><h2>${nome}</h2><p>${texto}</p><div class="acoes">
       ${item === 'tenda' ? `<button class="botao forte" data-c="abrir" ${aberta ? 'disabled' : ''}>Abrir tenda</button><button class="botao forte" data-c="cerrar" ${aberta ? '' : 'disabled'}>Fechar tenda</button>` : ''}
@@ -163,10 +195,13 @@ export function criarUI(acoes) {
   }
   cartao.addEventListener('click', e => {
     const c = e.target.closest('button')?.dataset.c, item = cartao.dataset.item
-    if (c === 'fechar') acoes.item(null)
+    if (c === 'fechar') { if (S.selecionada) acoes.selecionar(null); acoes.item(null) }
     if (c === 'abrir' || c === 'cerrar') acoes.tenda(c === 'abrir')
     if (c === 'medidas') { limpo(false); recolher(false); abrir('moveis'); alvo.scrollTop = $(`#m-${item}`).offsetTop - alvo.offsetTop - 16; acoes.item(null) }
   })
+
+  const clima = document.querySelectorAll('[data-clima]')
+  for (const b of clima) b.addEventListener('click', () => acoes.clima(b.dataset.clima))
 
   // sem informações: só a cena, as vistas e as setas
   const limpo = v => {
@@ -190,6 +225,7 @@ export function criarUI(acoes) {
   $('#vento').addEventListener('input', e => acoes.vento(e.target.value / 100))
 
   return {
+    clima(c) { for (const b of clima) b.setAttribute('aria-pressed', { dia: !c.noite, noite: c.noite, chuva: c.chuva }[b.dataset.clima]) },
     desenhar, abrir, cartao: mostrarCartao,
     iniciarRecolhido: () => recolher(true),
     get aba() { return aba },
