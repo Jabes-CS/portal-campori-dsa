@@ -1,6 +1,6 @@
 import test from 'node:test'; import assert from 'node:assert/strict'
 import { criarPortal, layoutBarracas, MAQUETE, PADRAO, TERRENO, BARRACA, ALTURA_MAX, materiais } from '../src/modelo.js'
-import { criarLixeira, criarSapateira, listaDeCorte, sombrite, TENDA, SAPATEIRA, LIXEIRA, SOMBRITE } from '../src/moveis.js'
+import { criarLixeira, criarSapateira, listaDeCorte, sombrite, TENDA, SAPATEIRA, LIXEIRA, SOMBRITE, PECAS, SACOS, SAPATOS, REFLETORES, REFLETOR } from '../src/moveis.js'
 import { calcular } from '../src/calculo.js'
 const conta = (p, t) => p.pecas.filter(q => q.tipo === t).length
 
@@ -63,4 +63,15 @@ test('sapateira: três andares, duas fileiras, sapato apoiado e sem sobrepor', (
 test('sombrite passa acima do portal, da tenda e das barracas', () => {
   const s = sombrite(); console.log('sombrite', s.area, s.meio, s.forcaVento)
   assert.ok(s.meio > TENDA.cume + 0.3); assert.ok(s.ponto(0, 1)[1] > ALTURA_MAX)
+})
+test('cada parte clicável tem ficha própria e completa', () => {
+  const todas = [...PECAS.lixeira, ...PECAS.sapateira, ...PECAS.sombrite, ...SACOS, ...SAPATOS, ...REFLETORES]
+  assert.equal(new Set(todas.map(q => q.id)).size, todas.length)
+  for (const q of [...PECAS.lixeira, ...PECAS.sapateira, ...PECAS.sombrite]) { assert.ok(q.funcao, q.nome); assert.ok(q.comprimento > 0 && q.d > 0, q.nome) }
+  for (const q of PECAS.lixeira.filter(q => q.nome === 'Pé')) assert.equal(q.enterrado.toFixed(2), LIXEIRA.enterro.toFixed(2))
+  assert.equal(SACOS.length, 2); assert.equal(SAPATOS.length, criarSapateira().sapatos.length)
+})
+test('um refletor em cada pontalete do sombrite, abaixo do pano e virado para dentro', () => {
+  assert.equal(REFLETORES.length, 4); assert.ok(REFLETOR.altura < SOMBRITE.altura)
+  for (const q of REFLETORES) { assert.ok(Math.abs(Math.abs(q.pos[0]) - SOMBRITE.x) < 0.3); assert.ok(Math.abs(q.mira[0]) < Math.abs(q.pos[0])); assert.ok(q.mira[1] < q.pos[1]) }
 })
