@@ -1,5 +1,6 @@
 import test from 'node:test'; import assert from 'node:assert/strict'
 import { criarPortal, layoutBarracas, MAQUETE, PADRAO, TERRENO, BARRACA, ALTURA_MAX, materiais } from '../src/modelo.js'
+import { criarLixeira, criarSapateira, listaDeCorte, sombrite, TENDA, SAPATEIRA, LIXEIRA, SOMBRITE } from '../src/moveis.js'
 import { calcular } from '../src/calculo.js'
 const conta = (p, t) => p.pecas.filter(q => q.tipo === t).length
 
@@ -41,4 +42,25 @@ test('barracas cabem no terreno e não se sobrepõem', () => {
 })
 test('lista de materiais soma todas as peças', () => {
   const m = materiais(criarPortal()); console.log(m); assert.equal(m.madeiras.reduce((s, x) => s + x.qtd, 0), 86)
+})
+test('tenda, móveis, portal e postes não batem nas barracas', () => {
+  const m = criarPortal().medidas, zp = TERRENO.lateral / 2 - 1.1
+  const livres = { tenda: [TENDA.x, TENDA.z, 1.5, 1.5], sapateira: [SAPATEIRA.x, SAPATEIRA.z, 1.1, 0.45], lixeira: [LIXEIRA.x, LIXEIRA.z, 0.45, 0.2], portal: [0, zp, m.largura / 2, m.meioPiso] }
+  for (const sx of [-1, 1]) for (const z of [SOMBRITE.z0, SOMBRITE.z1]) livres['poste' + sx + z] = [sx * SOMBRITE.x, z, 0.07, 0.07]
+  for (const [nome, [x, z, w, d]] of Object.entries(livres)) for (const b of layoutBarracas())
+    assert.ok(Math.abs(b.x - x) >= 1.5 + w || Math.abs(b.z - z) >= 1.5 + d, nome)
+})
+test('lixeira usa exatamente os bambus pedidos', () => {
+  assert.deepEqual(Object.fromEntries(listaDeCorte(criarLixeira().pecas).map(x => [x.comprimento.toFixed(2), x.qtd])), { '0.80': 6, '0.40': 3, '0.90': 2 })
+})
+test('sapateira: três andares, duas fileiras, sapato apoiado e sem sobrepor', () => {
+  const s = criarSapateira()
+  console.table(listaDeCorte(s.pecas)); console.log('pares', s.sapatos.length, 'amarras', s.nos.length, s.medidas)
+  assert.equal(new Set(s.sapatos.map(q => `${q.y.toFixed(2)}|${q.lado}`)).size, 6)
+  assert.equal(s.pecas.filter(q => q.mat === 'madeira').length, 4)
+  for (const q of s.sapatos) { assert.ok(Math.abs(q.x) + q.w < SAPATEIRA.meioX); assert.ok(q.L <= 0.312) }
+})
+test('sombrite passa acima do portal, da tenda e das barracas', () => {
+  const s = sombrite(); console.log('sombrite', s.area, s.meio, s.forcaVento)
+  assert.ok(s.meio > TENDA.cume + 0.3); assert.ok(s.ponto(0, 1)[1] > ALTURA_MAX)
 })

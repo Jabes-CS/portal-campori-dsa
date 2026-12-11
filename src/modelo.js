@@ -169,15 +169,23 @@ export function materiais(portal) {
   return { madeiras: [...g.values()], cordaAzul: Math.ceil(azul * 1.1 / 10) * 10, cordaLaranja: Math.ceil(laranja * 1.1 / 10) * 10 }
 }
 
-// Distribui barracas nas duas metades do terreno, com corredor central e área livre na frente.
-export const BARRACA = { largura: 3.5, fundo: 3.0, pessoas: 6 }
-export function layoutBarracas({ frenteLivre = 4.5, corredor = 3, entreLados = 0.7, entreFileiras = 1.0, borda = 0.4 } = {}) {
-  const meia = TERRENO.frente / 2 - corredor / 2 - borda
-  const cols = Math.floor((meia + entreLados) / (BARRACA.largura + entreLados))
-  const util = TERRENO.lateral - frenteLivre - borda
-  const filas = Math.floor((util + entreFileiras) / (BARRACA.fundo + entreFileiras))
+// Barracas em 5 fileiras. As portas se abrem para dois corredores; no centro ficam a
+// passagem, a tenda de lanches e os móveis. Na frente, só nas laterais do portal.
+export const BARRACA = { largura: 3, fundo: 3, altura: 1.7, pessoas: 6 }
+export const CORREDOR = 0.85
+export function layoutBarracas() {
+  const { largura: L, fundo: F } = BARRACA, borda = 0.25, entre = 0.2, costas = 0.15
+  const coluna = c => TERRENO.frente / 2 - borda - L / 2 - (3 - c) * (L + entre) // c = 0 é a mais perto do centro
   const out = []
-  for (let f = 0; f < filas; f++) for (let c = 0; c < cols; c++) for (const s of [-1, 1])
-    out.push({ x: s * (corredor / 2 + BARRACA.largura / 2 + c * (BARRACA.largura + entreLados)), z: -TERRENO.lateral / 2 + borda + BARRACA.fundo / 2 + f * (BARRACA.fundo + entreFileiras) })
+  let z = -TERRENO.lateral / 2 + 0.1 + F / 2
+  const fileira = (porta, primeira, meio) => {
+    if (meio) out.push({ x: 0, z, porta })
+    for (let c = primeira; c < 4; c++) for (const s of [-1, 1]) out.push({ x: s * coluna(c), z, porta })
+  }
+  fileira(1, 0, true); z += F + CORREDOR
+  fileira(-1, 0); z += F + costas
+  fileira(1, 1); z += F + CORREDOR
+  fileira(-1, 0); z += F + costas
+  fileira(1, 1)
   return out
 }
