@@ -1,6 +1,6 @@
 # Contexto do projeto
 
-Leia este arquivo antes de continuar o trabalho. Decisões e motivos: `docs/adr/0001-portal-3d-parametrico.md`.
+Leia este arquivo antes de continuar o trabalho. Decisões e motivos: `docs/adr/` (0001 portal, 0002 acampamento, 0003 clima, luz e nitidez).
 
 ## O que é
 
@@ -32,6 +32,7 @@ O usuário prefere que o servidor local **não** fique rodando: ligar só para t
 | `src/moveis.js` | Medidas e peças da tenda, lixeira, sapateira e sombrite |
 | `src/moveis3d.js` | Desenho 3D desses itens |
 | `src/ambiente.js` | Céu, sol, chão, cova e árvores |
+| `src/clima.js` | Dia, noite, chuva, refletores e sombra do sombrite |
 | `src/cotas.js` | Linhas de medida |
 | `src/ui.js`, `src/style.css` | Painel e botões |
 | `src/main.js` | Câmera, cliques e laço de animação |
@@ -59,6 +60,10 @@ Duque de Caxias, São Paulo, **Brasil (centro)**, Desbravadores, Atalaias do Rei
 - [x] Tenda de lanches de 3 × 3 m que abre e fecha
 - [x] Lixeira dupla e sapateira com varal, com lista de corte
 - [x] Sombrite com 4 pontaletes nas pontas
+- [x] Lixeira e sapateira com medidas na cena e clique em cada peça
+- [x] 4 refletores nos pontaletes do sombrite, acesos à noite
+- [x] Botões de dia, noite e chuva
+- [x] Imagem mais nítida: resolução preservada, sombra lisa, texturas e árvores novas
 
 ## A fazer
 
@@ -69,6 +74,7 @@ Duque de Caxias, São Paulo, **Brasil (centro)**, Desbravadores, Atalaias do Rei
 - [ ] Validação por engenheiro, com ART
 - [ ] Confirmar com o usuário: corredores de 85 cm entre as barracas e 6 pessoas por barraca
 - [ ] Sombrite: definir com quem vai montar os apoios no meio e os estais (só 4 pontaletes não seguram o vento)
+- [ ] Refletores: confirmar potência e de onde virá a energia
 - [ ] Sapateira: são 48 pares; para 222 pessoas seriam 5 iguais
 
 ## Skills
