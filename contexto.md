@@ -15,7 +15,9 @@ npm test         # confere medidas, contagem, cálculo e barracas
 npm run build    # gera a pasta dist
 ```
 
-Na Vercel: importar o repositório. O Vite é detectado sozinho.
+Site publicado: https://portal-campori-dsa.vercel.app/ (atualiza a cada push na `main`).
+
+O usuário prefere que o servidor local **não** fique rodando: ligar só para testar e desligar em seguida.
 
 ## Onde fica cada coisa
 
@@ -27,6 +29,8 @@ Na Vercel: importar o repositório. O Vite é detectado sozinho.
 | `src/bandeiras.js` | Bandeiras e vento |
 | `src/grama.js` | Grama com efeito de pelagem |
 | `src/acampamento.js` | Barracas, cerca e pessoa de 1,70 m |
+| `src/moveis.js` | Medidas e peças da tenda, lixeira, sapateira e sombrite |
+| `src/moveis3d.js` | Desenho 3D desses itens |
 | `src/ambiente.js` | Céu, sol, chão, cova e árvores |
 | `src/cotas.js` | Linhas de medida |
 | `src/ui.js`, `src/style.css` | Painel e botões |
@@ -48,8 +52,13 @@ Duque de Caxias, São Paulo, **Brasil (centro)**, Desbravadores, Atalaias do Rei
 - [x] Cálculo e lista de compras
 - [x] Cinco bandeiras com vento regulável
 - [x] Grama com efeito de pelagem
-- [x] Terreno de 29 × 17,5 m com 18 barracas (108 pessoas)
+- [x] Terreno de 29 × 17,5 m com 37 barracas de 3 × 3 m (até 222 pessoas)
 - [x] Versão para celular
+- [x] Andar pelo acampamento: setas na tela no celular, setas do teclado (ou WASD) no computador, sem atravessar barracas
+- [x] Botão que oculta as informações e deixa só a cena
+- [x] Tenda de lanches de 3 × 3 m que abre e fecha
+- [x] Lixeira dupla e sapateira com varal, com lista de corte
+- [x] Sombrite com 4 pontaletes nas pontas
 
 ## A fazer
 
@@ -58,8 +67,9 @@ Duque de Caxias, São Paulo, **Brasil (centro)**, Desbravadores, Atalaias do Rei
 - [ ] Conferir o regulamento do Campori para portais
 - [ ] Confirmar tipo de solo, vento e se é permitido perfurar o chão
 - [ ] Validação por engenheiro, com ART
-- [ ] Ajustar quantidade e posição das barracas
-- [ ] Publicar na Vercel
+- [ ] Confirmar com o usuário: corredores de 85 cm entre as barracas e 6 pessoas por barraca
+- [ ] Sombrite: definir com quem vai montar os apoios no meio e os estais (só 4 pontaletes não seguram o vento)
+- [ ] Sapateira: são 48 pares; para 222 pessoas seriam 5 iguais
 
 ## Skills
 
@@ -70,6 +80,6 @@ Duque de Caxias, São Paulo, **Brasil (centro)**, Desbravadores, Atalaias do Rei
 | `superpowers:systematic-debugging` | Achar a causa de um defeito antes de corrigir | Para usar quando surgir erro |
 | `frontend-design` | Refinar o visual do painel | Para usar em ajustes de interface |
 | `accessibility-audit` | Conferir contraste, teclado e leitor de tela | Para usar antes de divulgar |
-| `vercel:deploy` | Publicar o site | Para usar na publicação |
+| `vercel:deploy` | Publicar o site | Não foi necessária: a Vercel publica sozinha a cada push |
 
 O Higgsfield não foi usado: as bandeiras têm texto e brasão, que IA de imagem costuma deformar.
