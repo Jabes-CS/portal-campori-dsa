@@ -3,6 +3,7 @@
 // brisa e o efeito de "passar o dedo", que abre os fios em volta do cursor.
 import * as THREE from 'three'
 import { TERRENO, BARRACA } from './modelo.js'
+import { TENDA } from './moveis.js'
 import { aleatorio } from './texturas.js'
 import { SOL, COVA } from './ambiente.js'
 
@@ -21,9 +22,10 @@ export function criarGrama(cena, origem) {
     g.filter = 'none'; g.fillStyle = '#767676'; g.fillRect(0, 0, 1024, 1024)
     g.fillStyle = '#fff'; ret(0, 0, TERRENO.frente, TERRENO.lateral)
     g.filter = 'blur(9px)'; g.fillStyle = 'rgba(70,70,70,.8)'
-    ret(0, 0.8, 1.5, TERRENO.lateral - 1); ret(0, origem.z + 3, 3, 4)
+    ret(0, 4, 1.8, 7); ret(0, 1.9, 9, 0.8); ret(0, -1.2, 9, 0.8); ret(0, -3.3, 1.6, 4); ret(0, origem.z + 3, 3, 4)
     g.filter = 'blur(2px)'; g.fillStyle = '#000'
     for (const b of barracas) ret(b.x, b.z, BARRACA.largura - 0.15, BARRACA.fundo - 0.15)
+    ret(TENDA.x, TENDA.z, TENDA.lado, TENDA.lado)
     g.filter = 'blur(1px)'; g.fillStyle = 'rgba(0,0,0,.75)'
     for (const q of portal.pecas) if (q.tipo === 'pontalete') {
       g.beginPath(); g.arc((q.a[0] + origem.x) * K + 512, (q.a[2] + origem.z) * K + 512, 3.4, 0, 7); g.fill()

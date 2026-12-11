@@ -104,3 +104,43 @@ export function ruido(base, manchas, n, tam, seed = 5, S = 1024) {
   }
   return textura(c)
 }
+
+// Bambu seco: um gomo por repetição, com o nó escuro na emenda.
+export function bambu() {
+  const r = aleatorio(19), [c, g] = tela(128, 256)
+  const f = g.createLinearGradient(0, 0, 0, 256)
+  f.addColorStop(0, '#8f7a3a'); f.addColorStop(0.03, '#e2d08c'); f.addColorStop(0.12, '#cdbb6c'); f.addColorStop(0.9, '#c2b062'); f.addColorStop(0.98, '#a58f48'); f.addColorStop(1, '#6f5a28')
+  g.fillStyle = f; g.fillRect(0, 0, 128, 256)
+  for (let i = 0; i < 90; i++) {
+    g.strokeStyle = r() > 0.5 ? `rgba(240,228,170,${r() * 0.35})` : `rgba(110,100,40,${r() * 0.22})`
+    g.lineWidth = 0.5 + r() * 2; const x = r() * 128
+    g.beginPath(); g.moveTo(x, 6); g.lineTo(x, 250); g.stroke()
+  }
+  return textura(c)
+}
+
+// Rótulo simples de embalagem ou placa.
+export function rotulo(texto, fundo, frente, w, h, fonte = 'Barlow Condensed', corpo = h * 0.72) {
+  const [c, g] = tela(w, h), t = textura(c)
+  const pintar = () => {
+    g.fillStyle = fundo; g.fillRect(0, 0, w, h)
+    if (h > w) { g.fillStyle = 'rgba(255,255,255,.2)'; g.beginPath(); g.arc(w / 2, h * 0.68, w * 0.3, 0, 7); g.fill() }
+    g.fillStyle = frente; g.font = `700 ${corpo}px '${fonte}', sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'
+    g.fillText(texto, w / 2, h > w ? h * 0.3 : h * 0.53)
+    t.needsUpdate = true
+  }
+  pintar()
+  document.fonts?.load(`700 20px '${fonte}'`).then(pintar)
+  return t
+}
+
+// Malha furada do sombrite, usada como transparência.
+export function trama() {
+  const [c, g] = tela(128, 128)
+  g.fillStyle = '#6a6a6a'; g.fillRect(0, 0, 128, 128)
+  for (let i = 0; i < 16; i++) {
+    g.fillStyle = '#b4b4b4'; g.fillRect(i * 8, 0, 4, 128)
+    g.fillStyle = 'rgba(200,200,200,.5)'; g.fillRect(0, i * 8, 128, 3)
+  }
+  return textura(c, false)
+}

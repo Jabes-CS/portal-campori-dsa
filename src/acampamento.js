@@ -3,7 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { BARRACA, TERRENO } from './modelo.js'
 import { aleatorio } from './texturas.js'
 
-const W = BARRACA.largura / 2 - 0.12, F = BARRACA.fundo / 2 - 0.12, H = 1.85
+const W = BARRACA.largura / 2 - 0.12, F = BARRACA.fundo / 2 - 0.12, H = BARRACA.altura
 
 // Superfície da barraca iglu: pano esticado entre duas varetas cruzadas.
 function sup(u, v, o = 0) {
@@ -38,15 +38,15 @@ export function criarBarracas(cena, posicoes) {
   const varetas = [1, -1].map(s => linha(Array.from({ length: 25 }, (_, i) => { const t = -1 + i / 12; return sup(t * 0.995, s * t * 0.995, 0.015) }), 0.011, 60))
   const cordas = [], estacas = []
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
-    const f = [sx * (W + 0.2), 0.03, sz * (F + 0.22)], e = new THREE.CylinderGeometry(0.008, 0.006, 0.16, 5)
+    const f = [sx * (W + 0.1), 0.03, sz * (F + 0.1)], e = new THREE.CylinderGeometry(0.008, 0.006, 0.16, 5)
     cordas.push(linha([sup(sx * 0.72, sz * 0.72, 0.02), f], 0.004, 2))
     e.translate(f[0], 0.06, f[2]); estacas.push(e)
   }
   const mat = o => new THREE.MeshStandardMaterial({ roughness: 0.72, side: THREE.DoubleSide, ...o })
   const partes = [
-    [malha(-1, 1, -1, 1, 44, 40, 0), mat()],
+    [malha(-1, 1, -1, 1, 32, 32, 0), mat()],
     [malha(-0.36, 0.36, 0.5, 0.995, 26, 22, 0.012, null, true), mat({ color: 0x2a3136 })],
-    [malha(-1, 1, -1, 1, 44, 40, 0.015, saia), mat({ color: 0x3a4146 })],
+    [malha(-1, 1, -1, 1, 42, 42, 0.015, saia), mat({ color: 0x3a4146 })],
     [mergeGeometries(varetas), mat({ color: 0xd9d4c6 })],
     [mergeGeometries(cordas), mat({ color: 0xf2efe6 })],
     [mergeGeometries(estacas), mat({ color: 0xc9ccd0, metalness: 0.6, roughness: 0.4 })],
@@ -59,13 +59,19 @@ export function criarBarracas(cena, posicoes) {
   })
   const cores = ['#2f6f9f', '#c8552d', '#3f7d55', '#d9a441', '#8a3b3b', '#4c6a8c'], r = aleatorio(9)
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), c = new THREE.Color(), um = new THREE.Vector3(1, 1, 1), Y = new THREE.Vector3(0, 1, 0)
+  let ant = -1
   posicoes.forEach((b, i) => {
-    m.compose(new THREE.Vector3(b.x, 0, b.z), q.setFromAxisAngle(Y, (r() - 0.5) * 0.03), um)
+    m.compose(new THREE.Vector3(b.x, 0, b.z), q.setFromAxisAngle(Y, (b.porta < 0 ? Math.PI : 0) + (r() - 0.5) * 0.03), um)
     for (const im of partes) im.setMatrixAt(i, m)
-    partes[0].setColorAt(i, c.set(cores[(i * 5 + Math.floor(i / 6)) % cores.length]))
+    partes[0].setColorAt(i, c.set(cores[ant = (ant + 1 + Math.floor(r() * 4)) % cores.length]))
   })
+  // caixas invisíveis: impedem o clique de atravessar a barraca
+  const caixa = new THREE.InstancedMesh(new THREE.BoxGeometry(2 * W * 0.9, H * 0.85, 2 * F * 0.9), new THREE.MeshBasicMaterial({ visible: false }), N)
+  posicoes.forEach((b, i) => caixa.setMatrixAt(i, m.makeTranslation(b.x, H * 0.42, b.z)))
+  caixa.computeBoundingSphere()
+  grupo.add(caixa); partes.push(caixa)
   cena.add(grupo)
-  return { grupo, quantidade(n) { for (const im of partes) im.count = n } }
+  return { grupo, caixa, quantidade(n) { for (const im of partes) im.count = n } }
 }
 
 // Estacas e corda marcando o limite do terreno, com a frente aberta no portal.
