@@ -1,5 +1,6 @@
 // Painel lateral. Recebe o estado e devolve ações; não conhece Three.js.
 import { TIPOS, PADRAO, MAQUETE, BARRACA, TERRENO, materiais } from './modelo.js'
+import { LIXEIRA, SAPATEIRA, SOMBRITE, TENDA, criarLixeira, criarSapateira, listaDeCorte, sombrite } from './moveis.js'
 import { metros } from './cotas.js'
 
 const $ = s => document.querySelector(s)
@@ -15,6 +16,16 @@ const CAMPOS = [
   ['enterro', 'Parte enterrada', 0.3, 1.5, 0.05, metros],
   ['dPontalete', 'Diâmetro do pontalete', 0.1, 0.2, 0.01, cm],
 ]
+
+const tabela = pecas => `<table><thead><tr><th>Peça</th><th>Ø</th><th>Tamanho</th><th>Qtd.</th></tr></thead><tbody>
+  ${listaDeCorte(pecas).map(x => `<tr><td>${x.nome}</td><td>${cm(x.d)}</td><td>${metros(x.comprimento)}</td><td>${x.qtd}</td></tr>`).join('')}</tbody></table>`
+const SAP = criarSapateira(), LIX = criarLixeira(), SOM = sombrite(), PARES = SAP.sapatos.length
+const CARTOES = {
+  tenda: ['Tenda de lanches', 'Bolachas, suco de caixinha, água e copos.'],
+  sapateira: ['Sapateira com varal', `${SAPATEIRA.andares} andares, sapatos na frente e atrás. Cabem ${PARES} pares.`],
+  lixeira: ['Lixeira dupla', '11 bambus e dois sacos, lado a lado.'],
+  sombrite: ['Sombrite', `Cobre ${num(SOM.largura, 1)} × ${num(SOM.fundo, 1)} m sobre as barracas.`],
+}
 
 export function criarUI(acoes) {
   const alvo = $('#conteudo')
@@ -47,13 +58,31 @@ export function criarUI(acoes) {
         <li class="total"><span>Total de madeiras</span><b>${S.portal.pecas.length}</b></li></ul>
         <p>A maquete tem 78 madeiras${n('reforco') ? '. As 8 do travamento em X são um reforço sugerido pelo cálculo' : ''}.</p>`
     },
+    moveis() {
+      const bambus = SAP.pecas.filter(q => q.mat === 'bambu'), total = bambus.reduce((s, q) => s + q.comprimento, 0), gente = S.nBarracas * BARRACA.pessoas
+      return `<h2 id="m-sapateira">Sapateira com varal</h2>
+        <p>${metros(SAP.medidas.largura)} de largura, ${metros(SAP.medidas.fundo)} de fundo e ${metros(SAP.medidas.altura)} de altura. Cada andar tem duas rampas cruzadas em X, com uma trava embaixo para o sapato não escorregar.</p>
+        ${tabela(SAP.pecas)}
+        <p style="margin-top:10px"><strong>${bambus.length} bambus</strong>, ${num(total, 0)} m no total. Os pontaletes entram ${num(SAPATEIRA.enterro * 100, 0)} cm na terra. São ${SAP.nos.length} amarras, cerca de ${SAP.medidas.corda} m de corda, e ${SAP.medidas.varal} m de cordão no varal.</p>
+        <h3>Quantos sapatos cabem</h3>
+        <p><strong>${PARES} pares</strong>: ${PARES / 6} por fileira, 2 fileiras por andar, ${SAPATEIRA.andares} andares. A conta mistura os números ${[...SAPATEIRA.numeros].sort((a, b) => a - b).join(', ')}.</p>
+        ${gente > PARES ? `<div class="aviso"><p>Com as barracas cheias são ${gente} pessoas. Para um par de cada uma, seriam ${Math.ceil(gente / PARES)} sapateiras iguais a esta.</p></div>` : ''}
+        <h2 id="m-lixeira" style="margin-top:28px">Lixeira dupla</h2>
+        ${tabela(LIX.pecas)}
+        <p style="margin-top:10px">Os pés entram ${num(LIXEIRA.enterro * 100, 0)} cm na terra, e a boca fica a ${num((0.8 - LIXEIRA.enterro) * 100, 0)} cm do chão.</p>
+        <h2 id="m-tenda" style="margin-top:28px">Tenda de lanches</h2>
+        <p>${metros(TENDA.lado)} × ${metros(TENDA.lado)}, parede de ${metros(TENDA.parede)} e ${metros(TENDA.cume)} no ponto mais alto. Lona nos quatro lados, com a frente abrindo para o portal. Mesa de ${metros(TENDA.mesa.largura)} × ${metros(TENDA.mesa.fundo)}.</p>
+        <h2 id="m-sombrite" style="margin-top:28px">Sombrite</h2>
+        <p>${num(SOM.largura, 1)} × ${num(SOM.fundo, 1)} m, ou <strong>${num(SOM.area, 0)} m²</strong> de tecido. São 4 pontaletes de ${metros(SOMBRITE.altura + SOMBRITE.enterro)}, com ${metros(SOMBRITE.enterro)} na terra. No meio, o pano desce até ${metros(SOM.meio)}.</p>
+        <div class="aviso"><p><strong>Só 4 pontaletes não bastam na prática.</strong> Com vento de 60 km/h, um pano deste tamanho pode puxar a estrutura com perto de ${num(SOM.forcaVento / 9810, 0)} toneladas. Quem for montar precisa prever apoios no meio, cabos e estais, com a conta de um engenheiro.</p></div>`
+    },
     ajustes() {
       return `<h2>Medidas do portal</h2><p>Mude um valor e o portal, o cálculo e a lista de compras se atualizam.</p>
         ${CAMPOS.map(([k, nome, min, max, passo, f]) => `<label class="campo"><span>${nome}</span><output>${f(S.params[k])}</output><input type="range" data-param="${k}" min="${min}" max="${max}" step="${passo}" value="${S.params[k]}"></label>`).join('')}
         <label class="linha"><input type="checkbox" data-param="reforco" ${S.params.reforco ? 'checked' : ''}><span>Usar travamento em X nas torres</span></label>
         <div class="par"><button class="botao" data-acao="padrao">Recomendado</button><button class="botao" data-acao="maquete">Igual à maquete</button></div>
         <p style="margin-top:10px">Na proporção da maquete a passagem fica com ${metros(MAQUETE.passagem)} de altura, e as pessoas precisam se abaixar. No recomendado, ela sobe para ${metros(PADRAO.passagem)}.</p>
-        <h3>Barracas</h3><p>${metros(BARRACA.largura, 1)} × ${metros(BARRACA.fundo, 1)}, até ${BARRACA.pessoas} pessoas cada. Cabem até ${S.maxBarracas} no terreno.</p>
+        <h3>Barracas</h3><p>${metros(BARRACA.largura, 0)} × ${metros(BARRACA.fundo, 0)}, até ${BARRACA.pessoas} pessoas cada. Cabem até ${S.maxBarracas} no terreno.</p>
         <label class="campo"><span>Quantidade</span><output>${S.nBarracas} barracas, ${S.nBarracas * BARRACA.pessoas} pessoas</output><input type="range" data-barracas min="0" max="${S.maxBarracas}" value="${S.nBarracas}"></label>`
     },
     calculo() {
@@ -121,15 +150,51 @@ export function criarUI(acoes) {
     }
   })
 
+  // cartão do item clicado
+  const cartao = $('#cartao')
+  function mostrarCartao(item, aberta) {
+    cartao.hidden = !item
+    if (!item) return
+    const [nome, texto] = CARTOES[item]
+    cartao.innerHTML = `<button class="x" data-c="fechar" aria-label="Fechar cartão">×</button><h2>${nome}</h2><p>${texto}</p><div class="acoes">
+      ${item === 'tenda' ? `<button class="botao forte" data-c="abrir" ${aberta ? 'disabled' : ''}>Abrir tenda</button><button class="botao forte" data-c="cerrar" ${aberta ? '' : 'disabled'}>Fechar tenda</button>` : ''}
+      <button class="botao" data-c="medidas">Ver medidas</button></div>`
+    cartao.dataset.item = item
+  }
+  cartao.addEventListener('click', e => {
+    const c = e.target.closest('button')?.dataset.c, item = cartao.dataset.item
+    if (c === 'fechar') acoes.item(null)
+    if (c === 'abrir' || c === 'cerrar') acoes.tenda(c === 'abrir')
+    if (c === 'medidas') { limpo(false); recolher(false); abrir('moveis'); alvo.scrollTop = $(`#m-${item}`).offsetTop - alvo.offsetTop - 16; acoes.item(null) }
+  })
+
+  // sem informações: só a cena, as vistas e as setas
+  const limpo = v => {
+    document.body.classList.toggle('limpo', v)
+    $('#limpar').setAttribute('aria-pressed', v)
+    $('#limpar').textContent = v ? 'Mostrar informações' : 'Ocultar informações'
+    acoes.limpo(v); acoes.redimensionar()
+  }
+  $('#limpar').addEventListener('click', () => limpo(!document.body.classList.contains('limpo')))
+
+  // setas na tela: andam enquanto o dedo estiver em cima
+  for (const b of document.querySelectorAll('[data-seta]')) {
+    const solta = () => { b.classList.remove('ativa'); acoes.seta(b.dataset.seta, false) }
+    b.addEventListener('pointerdown', e => { e.preventDefault(); b.setPointerCapture(e.pointerId); b.classList.add('ativa'); acoes.seta(b.dataset.seta, true) })
+    for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(t, solta)
+    b.addEventListener('contextmenu', e => e.preventDefault())
+  }
+
   document.querySelectorAll('[data-vista]').forEach(b => b.addEventListener('click', () => acoes.vista(b.dataset.vista)))
   document.querySelectorAll('[data-ver]').forEach(i => i.addEventListener('change', () => acoes.ver(i.dataset.ver, i.checked)))
   $('#vento').addEventListener('input', e => acoes.vento(e.target.value / 100))
 
   return {
-    desenhar, abrir,
+    desenhar, abrir, cartao: mostrarCartao,
+    iniciarRecolhido: () => recolher(true),
     get aba() { return aba },
     expandir: () => recolher(false),
-    vistaAtiva(v) { document.querySelectorAll('[data-vista]').forEach(b => b.setAttribute('aria-pressed', b.dataset.vista === v)) },
+    vistaAtiva(v) { document.querySelectorAll('[data-vista]').forEach(b => b.setAttribute('aria-pressed', b.dataset.vista === v)); document.querySelector(`[data-vista=${v}]`)?.scrollIntoView({ block: 'nearest', inline: 'center' }) },
     pronto() { $('#carga').classList.add('fora') },
   }
 }

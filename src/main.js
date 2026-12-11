@@ -14,6 +14,9 @@ import { criarGrama } from './grama.js'
 import { montarPortal } from './portal3d.js'
 import { criarBandeiras } from './bandeiras.js'
 import { criarBarracas, criarCerca, criarPessoa } from './acampamento.js'
+import { criarMoveis } from './moveis3d.js'
+import { BARRACA } from './modelo.js'
+import { LIXEIRA, SAPATEIRA, SOMBRITE, TENDA } from './moveis.js'
 import { cotasPortal, cotasTerreno, metros } from './cotas.js'
 import { criarUI } from './ui.js'
 
@@ -47,6 +50,7 @@ const grama = criarGrama(cena, ORIGEM)
 if (celular()) grama.qualidade(0.5)
 const barracas = criarBarracas(cena, vagas)
 const cerca = criarCerca(cena, 3.6)
+const moveis = criarMoveis(cena)
 const gPortal = new THREE.Group()
 gPortal.position.copy(ORIGEM)
 const gCotas = new THREE.Group(), gTerreno = new THREE.Group(), gAlvo = new THREE.Group()
@@ -60,7 +64,7 @@ cotasTerreno(gTerreno)
 const S = {
   params: { ...PADRAO }, portal: null, calculo: null, selecionada: null, tipo: null,
   nBarracas: vagas.length, maxBarracas: vagas.length,
-  ver: { cotas: true, bandeiras: true, barracas: true, pessoa: true }, vista: 'portal', vento: 0.6, cova: false,
+  ver: { cotas: true, bandeiras: true, barracas: true, pessoa: true, sombrite: true }, limpo: false, item: null, tendaAberta: false, vista: 'portal', vento: 0.6, cova: false,
 }
 let p3d, b3d
 
@@ -113,39 +117,50 @@ function aplicar() {
   const longe = S.vista === 'terreno' || S.vista === 'topo'
   b3d.grupo.visible = S.ver.bandeiras
   barracas.grupo.visible = S.ver.barracas
+  moveis.sombrite.visible = S.ver.sombrite
   pessoa.visible = S.ver.pessoa && !S.cova
   cotasPortal(gCotas, S.portal, S.cova)
   const verEtiqueta = (g, v) => { g.visible = v; g.traverse(o => { if (o.isCSS2DObject) o.visible = v }) }
-  verEtiqueta(gCotas, S.ver.cotas && !longe)
-  verEtiqueta(gTerreno, S.ver.cotas && longe)
+  verEtiqueta(gCotas, S.ver.cotas && !S.limpo && !longe && !DENTRO.has(S.vista))
+  verEtiqueta(gTerreno, S.ver.cotas && !S.limpo && longe)
   cerca.visible = !S.cova
   ambiente.recortar(S.cova, S.params.enterro); grama.recortar(S.cova)
-  orbita.maxPolarAngle = S.cova ? Math.PI * 0.62 : Math.PI / 2 - 0.015
+  orbita.maxPolarAngle = andando ? Math.PI * 0.8 : S.cova ? Math.PI * 0.62 : Math.PI / 2 - 0.015
   pintar(); marcarAlvo()
 }
 
 // ---------- vistas
+const noCampo = ([x, y, z]) => [x, y, z - ORIGEM.z]
 const VISTAS = {
   portal: [[-4.3, 2.3, 7.2], [0, 1.35, 0]],
   frente: [[0, 1.65, 8.6], [0, 1.45, 0]],
-  lateral: [[-8.2, 1.9, -0.25], [0, 1.4, 0]],
+  lateral: [[-8.4, 3.7, 1.1], [0, 1.3, 0]],
   entrada: [[0.9, 1.6, 4.4], [0, 1.7, -3]],
   solo: [[-2.6, 1.15, 8.0], [0, 0.85, 0]],
   terreno: [[-17, 15, 18], [0, 0, -7]],
   topo: [[0, 34, -6.1], [0, 0, -6.2]],
+  andar: [[0, 1.6, 3.4], [0, 1.52, 2.6]],
+  tenda: [[0, 1.6, 4.6], [0, 1.15, 0.2]].map(noCampo),
+  aberta: [[0, 1.5, 2.55], [0, 0.95, 0]].map(noCampo),
+  sapateira: [[SAPATEIRA.x - 1.5, 1.75, 2.5], [SAPATEIRA.x, 0.95, SAPATEIRA.z]].map(noCampo),
+  lixeira: [[LIXEIRA.x + 0.75, 1.35, 1.35], [LIXEIRA.x, 0.36, LIXEIRA.z]].map(noCampo),
 }
-let voo = null, fator = 1
+const DENTRO = new Set(['andar', 'tenda', 'sapateira', 'lixeira']), CARTAO = { tenda: 1, sapateira: 1, lixeira: 1 }
+let voo = null, fator = 1, andando = false
 const afastar = () => { const a = areaUtil(); return Math.max(1, 1.5 * a.h / a.w) }
 function vista(nome, direto) {
+  pararDeAndar()
+  if (S.item && S.item !== nome) mostrarItem(null)
   S.vista = nome
   const cova = nome === 'solo'
   if (cova !== S.cova) S.cova = cova
   ui.vistaAtiva(nome); aplicar()
-  const [p, t] = VISTAS[nome], alvo = new THREE.Vector3(...t), pos = new THREE.Vector3(...p)
+  const [p, t] = VISTAS[nome === 'tenda' && S.tendaAberta ? 'aberta' : nome], alvo = new THREE.Vector3(...t), pos = new THREE.Vector3(...p)
   // em tela estreita, afasta até caber a mesma largura
-  pos.sub(alvo).multiplyScalar(afastar()).add(alvo)
+  if (nome !== 'andar') pos.sub(alvo).multiplyScalar(DENTRO.has(nome) ? Math.min(nome === 'tenda' ? 1.8 : 1.3, afastar()) : afastar()).add(alvo)
   alvo.add(ORIGEM); pos.add(ORIGEM)
   if (direto || calmo) { camera.position.copy(pos); orbita.target.copy(alvo); voo = null } else voo = { t: 0, p0: camera.position.clone(), t0: orbita.target.clone(), p1: pos, t1: alvo }
+  if (nome in CARTAO) mostrarItem(nome)
 }
 
 // ---------- ações do painel
@@ -164,11 +179,20 @@ const ui = criarUI({
   vista,
   ver(k, v) { S.ver[k] = v; if (k === 'barracas') grama.pintar(v ? vagas.slice(0, S.nBarracas) : [], S.portal); aplicar() },
   vento(v) { S.vento = v },
+  seta(k, v) { v ? teclas.add(k) : teclas.delete(k) },
+  limpo(v) { S.limpo = v; aplicar() },
+  item: v => mostrarItem(v),
+  tenda(v) {
+    S.tendaAberta = v; moveis.tenda.abrir(v)
+    vista('tenda')
+  },
 })
+function mostrarItem(v) { S.item = v; ui.cartao(v, S.tendaAberta) }
 function selecionar(q) {
+  if (q && S.item) mostrarItem(null)
   S.selecionada = q; S.tipo = null
   aplicar()
-  if (q) { ui.expandir(); ui.abrir('pecas') } else ui.desenhar(S, true)
+  if (q && !S.limpo) { ui.expandir(); ui.abrir('pecas') } else ui.desenhar(S, true)
 }
 
 // ---------- ponteiro
@@ -180,21 +204,25 @@ function mirar(e) {
   raio.setFromCamera(mouse, camera)
 }
 function acertar() {
-  const alvos = [...p3d.malhas.values(), ...(S.ver.bandeiras ? b3d.lista.map(x => x.m) : [])]
-  return raio.intersectObjects(alvos, false)[0]
+  const alvos = [...p3d.malhas.values(), ...moveis.alvos]
+  if (S.ver.bandeiras) alvos.push(...b3d.lista.map(x => x.m))
+  if (S.ver.sombrite) alvos.push(...moveis.postes)
+  if (S.ver.barracas) alvos.push(barracas.caixa)
+  const a = raio.intersectObjects(alvos, false)[0]
+  return a?.object === barracas.caixa ? undefined : a
 }
 let ultimo = null
 gl.domElement.addEventListener('pointermove', e => { ultimo = e; moveu = true })
 gl.domElement.addEventListener('pointerleave', () => { dedo = null; ultimo = null; if (emCima) { emCima = null; pintar() } })
 gl.domElement.addEventListener('pointerdown', e => { baixou = [e.clientX, e.clientY]; voo = null })
-gl.domElement.addEventListener('wheel', () => { voo = null }, { passive: true })
+gl.domElement.addEventListener('wheel', e => { voo = null; if (andando) deslocar(0, e.deltaY < 0 ? 0.3 : -0.3) }, { passive: true })
 gl.domElement.addEventListener('pointerup', e => {
   if (!baixou || Math.hypot(e.clientX - baixou[0], e.clientY - baixou[1]) > 6) { baixou = null; return }
   baixou = null
   mirar(e)
   const m = acertar()?.object
-  if (m) selecionar(m.userData.peca || { ...m.userData.bandeira, bandeira: true })
-  else if (S.selecionada || S.tipo) selecionar(null)
+  if (m?.userData.item) { if (S.selecionada || S.tipo) selecionar(null); mostrarItem(m.userData.item) } else if (m) selecionar(m.userData.peca || { ...m.userData.bandeira, bandeira: true })
+  else { if (S.item) mostrarItem(null); if (S.selecionada || S.tipo) selecionar(null) }
 })
 function passarPonteiro() {
   if (!moveu || !ultimo) return
@@ -211,8 +239,9 @@ function passarPonteiro() {
 // ---------- teclado: WASD ou setas para andar
 const teclas = new Set()
 addEventListener('keydown', e => {
-  if (e.target.closest?.('input, button')) return
-  if (e.key === 'Escape') selecionar(null)
+  if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest?.('input[type=range]')) return
+  if (e.key === 'Escape') { selecionar(null); mostrarItem(null) }
+  if (e.key.startsWith('Arrow')) e.preventDefault()
   teclas.add(e.key.toLowerCase())
 })
 addEventListener('keyup', e => teclas.delete(e.key.toLowerCase()))
@@ -222,15 +251,62 @@ function andar(dt) {
   const t = (...k) => k.some(x => teclas.has(x)), f = t('w', 'arrowup') - t('s', 'arrowdown'), l = t('d', 'arrowright') - t('a', 'arrowleft')
   if (!f && !l) return
   voo = null
+  // visto do alto, as setas deslocam a câmera; perto do chão, a pessoa anda
+  const alto = camera.position.y > 4
+  if (!alto) comecarAAndar(dt)
+  const n = Math.hypot(f, l), v = dt * (alto ? camera.position.y * 0.5 : 2.4) / n
+  deslocar(l * v, f * v)
+}
+function comecarAAndar(dt) {
+  if (!andando) {
+    andando = true
+    if (S.cova) S.cova = false
+    if (S.vista !== 'andar') { S.vista = 'andar'; ui.vistaAtiva('andar') }
+    Object.assign(orbita, { minDistance: 0.2, enableZoom: false, enablePan: false })
+    aplicar()
+  }
+  // a câmera gira quase no próprio lugar, como quem olha em volta
+  camera.getWorldDirection(fr)
+  camera.position.y += (1.6 - camera.position.y) * Math.min(1, dt * 5)
+  orbita.target.copy(camera.position).addScaledVector(fr, 0.3)
+}
+function pararDeAndar() {
+  if (!andando) return
+  andando = false
+  Object.assign(orbita, { minDistance: 0.6, enableZoom: true, enablePan: true })
+}
+// Obstáculos em planta: [x, z, meia largura, meio fundo]
+const LADO = TENDA.lado / 2
+function obstaculos() {
+  const o = [[SAPATEIRA.x, SAPATEIRA.z, 1.15, 0.48], [LIXEIRA.x, LIXEIRA.z, 0.5, 0.25]]
+  if (S.ver.barracas) for (const b of vagas.slice(0, S.nBarracas)) o.push([b.x, b.z, BARRACA.largura / 2 - 0.16, BARRACA.fundo / 2 - 0.16])
+  if (S.ver.sombrite) for (const x of [-1, 1]) for (const z of [SOMBRITE.z0, SOMBRITE.z1]) o.push([x * SOMBRITE.x, z, 0.1, 0.1])
+  for (const q of S.portal.pecas) if (q.tipo === 'pontalete') o.push([q.a[0], q.a[2] + ORIGEM.z, q.d / 2, q.d / 2])
+  if (S.tendaAberta) o.push([TENDA.x, TENDA.z - LADO, LADO, 0.05], [TENDA.x - LADO, TENDA.z, 0.05, LADO], [TENDA.x + LADO, TENDA.z, 0.05, LADO], [TENDA.x, TENDA.z + TENDA.mesa.z, TENDA.mesa.largura / 2, TENDA.mesa.fundo / 2])
+  else o.push([TENDA.x, TENDA.z, LADO, LADO])
+  return o
+}
+const CORPO = 0.14
+function deslocar(l, f) {
   camera.getWorldDirection(fr).setY(0).normalize()
   la.crossVectors(fr, camera.up)
-  fr.multiplyScalar(f).addScaledVector(la, l).normalize().multiplyScalar(dt * 3)
-  camera.position.add(fr); orbita.target.add(fr)
+  fr.multiplyScalar(f).addScaledVector(la, l)
+  const p = camera.position, o = andando ? obstaculos() : []
+  const dentro = (x, z) => o.some(q => Math.abs(x - q[0]) < q[2] + CORPO && Math.abs(z - q[1]) < q[3] + CORPO)
+  // quem já estiver dentro de um obstáculo pode sair; bateu de lado, desliza
+  if (!dentro(p.x, p.z)) {
+    if (dentro(p.x + fr.x, p.z)) fr.x = 0
+    if (dentro(p.x + fr.x, p.z + fr.z)) fr.z = 0
+  }
+  const lim = (v, d, m) => THREE.MathUtils.clamp(v + d, -m, m) - v
+  fr.set(lim(p.x, fr.x, 40), 0, lim(p.z, fr.z, 40))
+  p.add(fr); orbita.target.add(fr)
 }
 
 // ---------- tamanho: centraliza a cena na área que o painel não cobre
 function areaUtil() {
   const p = document.getElementById('painel').getBoundingClientRect()
+  if (S.limpo) return { w: innerWidth, h: innerHeight }
   return celular() ? { w: innerWidth, h: p.top } : { w: p.left, h: innerHeight }
 }
 function redimensionar() {
@@ -243,6 +319,7 @@ function redimensionar() {
   camera.updateProjectionMatrix()
   // ao abrir ou fechar o painel, mantém o mesmo enquadramento
   const k = afastar()
+  if (andando || DENTRO.has(S.vista)) { fator = k; return }
   camera.position.sub(orbita.target).multiplyScalar(k / fator).add(orbita.target)
   if (voo) { voo.p0.copy(camera.position); voo.p1.sub(voo.t1).multiplyScalar(k / fator).add(voo.t1) }
   fator = k
@@ -269,6 +346,7 @@ function medir(agora) {
 reconstruir()
 redimensionar()
 ui.desenhar(S)
+if (celular()) ui.iniciarRecolhido()
 vista('portal', true)
 const relogio = new THREE.Timer()
 let vento = S.vento, quente = 0
@@ -283,6 +361,7 @@ gl.setAnimationLoop(agora => {
     if (voo.t === 1) voo = null
   }
   andar(dt)
+  moveis.tenda.atualizar(dt, calmo)
   orbita.update()
   if (!S.cova && camera.position.y < 0.12) camera.position.y = 0.12
   passarPonteiro()

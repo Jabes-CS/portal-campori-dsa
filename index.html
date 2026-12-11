@@ -9,17 +9,19 @@
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2313271f'/%3E%3Cpath d='M6 28V5M12 28V5M20 28V5M26 28V5M3 13h26M3 9h26' stroke='%23e8b04a' stroke-width='3'/%3E%3C/svg%3E">
 </head>
 <body>
-  <div id="cena" aria-label="Portal em 3D. Arraste para girar, role para aproximar, clique em uma madeira para ver a medida."></div>
+  <div id="cena" aria-label="Portal em 3D. Arraste para girar, role para aproximar, clique em uma madeira para ver a medida. Use as setas do teclado para andar."></div>
 
   <header class="titulo">
     <h1>Portal do acampamento</h1>
     <p>Duque de Caxias e Atalaias do Reino<br>Campori DSA, Barretos, janeiro de 2027</p>
+    <p class="dica">Setas do teclado para andar, mouse para olhar em volta</p>
   </header>
 
   <aside class="painel" id="painel">
     <button class="puxador" id="puxador" aria-expanded="true" aria-controls="conteudo">Recolher painel</button>
     <nav class="abas" role="tablist">
       <button role="tab" data-aba="pecas" aria-selected="true">Peças</button>
+      <button role="tab" data-aba="moveis" aria-selected="false">Móveis</button>
       <button role="tab" data-aba="ajustes" aria-selected="false">Ajustes</button>
       <button role="tab" data-aba="calculo" aria-selected="false">Cálculo</button>
       <button role="tab" data-aba="compras" aria-selected="false">Compras</button>
@@ -27,8 +29,18 @@
     <div class="conteudo" id="conteudo" role="tabpanel"></div>
   </aside>
 
+  <section class="cartao" id="cartao" aria-live="polite" hidden></section>
+
   <div class="barra">
+    <div class="setas" id="setas" role="group" aria-label="Andar pelo acampamento">
+      <button data-seta="arrowup" aria-label="Andar para a frente"><svg viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
+      <button data-seta="arrowleft" aria-label="Andar para a esquerda"><svg viewBox="0 0 24 24"><path d="M19 12H5M12 5l-7 7 7 7"/></svg></button>
+      <button data-seta="arrowdown" aria-label="Andar para trás"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12l7 7 7-7"/></svg></button>
+      <button data-seta="arrowright" aria-label="Andar para a direita"><svg viewBox="0 0 24 24"><path d="M5 12h14M12 5l7 7-7 7"/></svg></button>
+    </div>
+    <button class="limpar" id="limpar" aria-pressed="false">Ocultar informações</button>
     <div class="vistas" role="group" aria-label="Vistas">
+      <button data-vista="andar">Andar</button>
       <button data-vista="portal" aria-pressed="true">Portal</button>
       <button data-vista="frente">Frente</button>
       <button data-vista="lateral">Lateral</button>
@@ -36,11 +48,15 @@
       <button data-vista="solo">Enterrado</button>
       <button data-vista="terreno">Terreno</button>
       <button data-vista="topo">De cima</button>
+      <button data-vista="tenda">Tenda</button>
+      <button data-vista="sapateira">Sapateira</button>
+      <button data-vista="lixeira">Lixeira</button>
     </div>
     <div class="chaves" role="group" aria-label="Mostrar na cena">
       <label><input type="checkbox" data-ver="cotas" checked>Medidas</label>
       <label><input type="checkbox" data-ver="bandeiras" checked>Bandeiras</label>
       <label><input type="checkbox" data-ver="barracas" checked>Barracas</label>
+      <label><input type="checkbox" data-ver="sombrite" checked>Sombrite</label>
       <label><input type="checkbox" data-ver="pessoa" checked>Pessoa 1,70 m</label>
       <label class="vento">Vento<input type="range" id="vento" min="0" max="100" value="60" aria-label="Força do vento"></label>
     </div>
