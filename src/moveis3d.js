@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { TENDA, LIXEIRA, SAPATEIRA, SOMBRITE, criarLixeira, criarSapateira, sombrite, PECAS, SACOS, SAPATOS, REFLETORES } from './moveis.js'
+import { TENDA, LIXEIRA, SAPATEIRA, SAPATEIRAS, SOMBRITE, criarLixeira, criarSapateira, sombrite, PECAS, SACOS, SAPATOS, REFLETORES } from './moveis.js'
 import { madeira, bambu, brilho, aleatorio, rotulo, trama } from './texturas.js'
 
 const Y = new THREE.Vector3(0, 1, 0)
@@ -225,10 +225,12 @@ function geoSapatos() {
   const tira = mergeGeometries([-1, 1].map(s => fio([[0, 0.07, -0.8], [s * 0.06, 0.16, -0.66], [s * 0.125, 0.07, -0.38]], 0.017, 10)))
   return { sola: sola(0.08), cabedal, boca, cadarco, tira }
 }
-function montarSapateira(cena) {
-  const g = new THREE.Group(), S = criarSapateira(), geo = geoSapatos(), r = aleatorio(77), C = comuns()
-  g.position.set(SAPATEIRA.x, 0, SAPATEIRA.z)
-  const malhas = varas(g, PECAS.sapateira, 3), pares = []
+// n: qual das sapateiras. A segunda ganha ids próprios, para o clique destacar só ela.
+function montarSapateira(cena, n = 0) {
+  const g = new THREE.Group(), S = criarSapateira(), geo = geoSapatos(), r = aleatorio(77 + n * 13), C = comuns(), base = SAPATEIRAS[n]
+  const proprio = q => ({ ...q, base, id: n ? `${q.id}|${n + 1}` : q.id })
+  g.position.set(base[0], 0, base[1])
+  const malhas = varas(g, PECAS.sapateira.map(proprio), 3 + n), pares = []
   amarras(g, S.nos)
   const partes = { sola: [], solaC: [], cabedal: [], boca: [], cadarco: [], tira: [] }
   const X = new THREE.Vector3(1, 0, 0), m = new THREE.Matrix4(), q = new THREE.Quaternion(), cs = Math.cos(SAPATEIRA.angulo), sn = Math.sin(SAPATEIRA.angulo)
@@ -253,7 +255,7 @@ function montarSapateira(cena) {
   // caixa invisível em volta de cada par, para o clique
   const caixas = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, -0.5), new THREE.MeshBasicMaterial({ visible: false }), pares.length)
   pares.forEach((mm, i) => caixas.setMatrixAt(i, mm))
-  caixas.userData.lista = SAPATOS
+  caixas.userData.lista = SAPATOS.map(proprio)
   g.add(caixas); malhas.push(caixas)
   // varal: cordas e algumas peças penduradas
   const cordas = PECAS.sapateira.filter(q => q.mat === 'corda')
@@ -321,10 +323,10 @@ function montarRefletores(cena) {
 }
 
 export function criarMoveis(cena) {
-  const tenda = montarTenda(cena), lixeira = montarLixeira(cena), sapateira = montarSapateira(cena), som = montarSombrite(cena), ref = montarRefletores(cena)
-  const trocados = new Map(), malhas = [...lixeira.malhas, ...sapateira.malhas], alto = [...som.malhas, ...ref.malhas]
+  const tenda = montarTenda(cena), lixeira = montarLixeira(cena), [sapateira, sapateira2] = SAPATEIRAS.map((_, n) => montarSapateira(cena, n)), som = montarSombrite(cena), ref = montarRefletores(cena)
+  const trocados = new Map(), malhas = [...lixeira.malhas, ...sapateira.malhas, ...sapateira2.malhas], alto = [...som.malhas, ...ref.malhas]
   return {
-    tenda, malhas, alto, sombrite: [som.g, ref.g], caixas: [tenda.alvo, lixeira.alvo, sapateira.alvo],
+    tenda, malhas, alto, sombrite: [som.g, ref.g], caixas: [tenda.alvo, lixeira.alvo, sapateira.alvo, sapateira2.alvo],
     luzes(k) { ref.intensidade(k); tenda.noite(k) },
     // destaque: troca o material compartilhado por uma cópia com brilho
     pintar(quem) {

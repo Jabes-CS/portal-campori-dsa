@@ -169,23 +169,27 @@ export function materiais(portal) {
   return { madeiras: [...g.values()], cordaAzul: Math.ceil(azul * 1.1 / 10) * 10, cordaLaranja: Math.ceil(laranja * 1.1 / 10) * 10 }
 }
 
-// Barracas em 5 fileiras. As portas se abrem para dois corredores; no centro ficam a
-// passagem, a tenda de lanches e os móveis. Na frente, só nas laterais do portal.
+// 28 barracas só nas laterais, em 5 fileiras de 3 de cada lado: 15 à esquerda e 13 à
+// direita, preenchidas da frente (portal) para o fundo. O corredor do meio fica livre para
+// a formatura, e a sobra no fundo da direita recebe as sapateiras.
 export const BARRACA = { largura: 3, fundo: 3, altura: 1.7, pessoas: 6 }
 export const CORREDOR = 0.85
+export const LADOS = { esquerda: 15, direita: 13 }
 export function layoutBarracas() {
   const { largura: L, fundo: F } = BARRACA, borda = 0.25, entre = 0.2, costas = 0.15
-  const coluna = c => TERRENO.frente / 2 - borda - L / 2 - (3 - c) * (L + entre) // c = 0 é a mais perto do centro
-  const out = []
+  const coluna = c => TERRENO.frente / 2 - borda - L / 2 - c * (L + entre) // c = 0 encosta na cerca
+  // fileiras do fundo para a frente; as portas se abrem para os corredores entre elas
+  const fileiras = []
   let z = -TERRENO.lateral / 2 + 0.1 + F / 2
-  const fileira = (porta, primeira, meio) => {
-    if (meio) out.push({ x: 0, z, porta })
-    for (let c = primeira; c < 4; c++) for (const s of [-1, 1]) out.push({ x: s * coluna(c), z, porta })
+  for (const [porta, passo] of [[1, CORREDOR], [-1, costas], [1, CORREDOR], [-1, costas], [1, 0]]) { fileiras.push({ z, porta }); z += F + passo }
+  fileiras.reverse()
+  const out = []
+  for (const [s, n] of [[-1, LADOS.esquerda], [1, LADOS.direita]]) {
+    let k = 0
+    for (const f of fileiras) for (let c = 2; c >= 0; c--) if (k++ < n) out.push({ x: s * coluna(c), z: f.z, porta: f.porta, lado: s })
+    // a fileira incompleta do fundo fica encostada na cerca lateral
+    const ult = out.filter(b => b.lado === s && b.z === fileiras.at(-1).z)
+    if (ult.length && ult.length < 3) ult.forEach((b, i) => { b.x = s * coluna(i) })
   }
-  fileira(1, 0, true); z += F + CORREDOR
-  fileira(-1, 0); z += F + costas
-  fileira(1, 1); z += F + CORREDOR
-  fileira(-1, 0); z += F + costas
-  fileira(1, 1)
   return out
 }

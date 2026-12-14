@@ -1,6 +1,6 @@
 # Contexto do projeto
 
-Leia este arquivo antes de continuar o trabalho. Decisões e motivos: `docs/adr/` (0001 portal, 0002 acampamento, 0003 clima, luz e nitidez).
+Leia este arquivo antes de continuar o trabalho. Decisões e motivos: `docs/adr/` (0001 portal, 0002 acampamento, 0003 clima, luz e nitidez, 0004 reorganização do acampamento).
 
 ## O que é
 
@@ -28,7 +28,7 @@ O usuário prefere que o servidor local **não** fique rodando: ligar só para t
 | `src/portal3d.js` | Madeiras, amarras azuis, rede e escadas laranja |
 | `src/bandeiras.js` | Bandeiras e vento |
 | `src/grama.js` | Grama com efeito de pelagem |
-| `src/acampamento.js` | Barracas, cerca e pessoa de 1,70 m |
+| `src/acampamento.js` | Desenho das barracas, cerca e pessoa de 1,70 m (posições em `layoutBarracas`, no `modelo.js`) |
 | `src/moveis.js` | Medidas e peças da tenda, lixeira, sapateira e sombrite |
 | `src/moveis3d.js` | Desenho 3D desses itens |
 | `src/ambiente.js` | Céu, sol, chão, cova e árvores |
@@ -53,12 +53,13 @@ Duque de Caxias, São Paulo, **Brasil (centro)**, Desbravadores, Atalaias do Rei
 - [x] Cálculo e lista de compras
 - [x] Cinco bandeiras com vento regulável
 - [x] Grama com efeito de pelagem
-- [x] Terreno de 29 × 17,5 m com 37 barracas de 3 × 3 m (até 222 pessoas)
+- [x] Terreno de 29 × 17,5 m com 28 barracas de 3 × 3 m só nas laterais, 15 à esquerda e 13 à direita (até 168 pessoas)
+- [x] Meio livre para a formatura; tenda, lixeira e duas sapateiras no fundo
 - [x] Versão para celular
 - [x] Andar pelo acampamento: setas na tela no celular, setas do teclado (ou WASD) no computador, sem atravessar barracas
 - [x] Botão que oculta as informações e deixa só a cena
 - [x] Tenda de lanches de 3 × 3 m que abre e fecha
-- [x] Lixeira dupla e sapateira com varal, com lista de corte
+- [x] Lixeira dupla e duas sapateiras com varal, com lista de corte
 - [x] Sombrite com 4 pontaletes nas pontas
 - [x] Lixeira e sapateira com medidas na cena e clique em cada peça
 - [x] 4 refletores nos pontaletes do sombrite, acesos à noite
@@ -75,7 +76,7 @@ Duque de Caxias, São Paulo, **Brasil (centro)**, Desbravadores, Atalaias do Rei
 - [ ] Confirmar com o usuário: corredores de 85 cm entre as barracas e 6 pessoas por barraca
 - [ ] Sombrite: definir com quem vai montar os apoios no meio e os estais (só 4 pontaletes não seguram o vento)
 - [ ] Refletores: confirmar potência e de onde virá a energia
-- [ ] Sapateira: são 48 pares; para 222 pessoas seriam 5 iguais
+- [ ] Sapateiras: são 2 de 48 pares (96); para 168 pessoas seriam 4 iguais
 
 ## Skills
 

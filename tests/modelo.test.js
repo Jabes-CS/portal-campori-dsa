@@ -1,6 +1,6 @@
 import test from 'node:test'; import assert from 'node:assert/strict'
 import { criarPortal, layoutBarracas, MAQUETE, PADRAO, TERRENO, BARRACA, ALTURA_MAX, materiais } from '../src/modelo.js'
-import { criarLixeira, criarSapateira, listaDeCorte, sombrite, TENDA, SAPATEIRA, LIXEIRA, SOMBRITE, PECAS, SACOS, SAPATOS, REFLETORES, REFLETOR } from '../src/moveis.js'
+import { criarLixeira, criarSapateira, listaDeCorte, sombrite, TENDA, SAPATEIRA, SAPATEIRAS, LIXEIRA, SOMBRITE, PECAS, SACOS, SAPATOS, REFLETORES, REFLETOR } from '../src/moveis.js'
 import { calcular } from '../src/calculo.js'
 const conta = (p, t) => p.pecas.filter(q => q.tipo === t).length
 
@@ -45,10 +45,30 @@ test('lista de materiais soma todas as peças', () => {
 })
 test('tenda, móveis, portal e postes não batem nas barracas', () => {
   const m = criarPortal().medidas, zp = TERRENO.lateral / 2 - 1.1
-  const livres = { tenda: [TENDA.x, TENDA.z, 1.5, 1.5], sapateira: [SAPATEIRA.x, SAPATEIRA.z, 1.1, 0.45], lixeira: [LIXEIRA.x, LIXEIRA.z, 0.45, 0.2], portal: [0, zp, m.largura / 2, m.meioPiso] }
+  const livres = { tenda: [TENDA.x, TENDA.z, 1.5, 1.5], lixeira: [LIXEIRA.x, LIXEIRA.z, 0.45, 0.2], portal: [0, zp, m.largura / 2, m.meioPiso] }
+  SAPATEIRAS.forEach(([x, z], i) => { livres['sapateira' + i] = [x, z, 1.1, 0.45] })
   for (const sx of [-1, 1]) for (const z of [SOMBRITE.z0, SOMBRITE.z1]) livres['poste' + sx + z] = [sx * SOMBRITE.x, z, 0.07, 0.07]
   for (const [nome, [x, z, w, d]] of Object.entries(livres)) for (const b of layoutBarracas())
     assert.ok(Math.abs(b.x - x) >= 1.5 + w || Math.abs(b.z - z) >= 1.5 + d, nome)
+})
+test('28 barracas só nas laterais: 15 à esquerda, 13 à direita, da frente para o fundo', () => {
+  const b = layoutBarracas(), esq = b.filter(t => t.x < 0), dir = b.filter(t => t.x > 0)
+  assert.equal(b.length, 28); assert.equal(esq.length, 15); assert.equal(dir.length, 13)
+  // o meio fica livre para a formatura
+  const meio = Math.min(...b.map(t => Math.abs(t.x) - BARRACA.largura / 2)); console.log('corredor do meio', (2 * meio).toFixed(2), 'm')
+  assert.ok(meio > 4)
+  // a direita começa na frente: a fileira do fundo é a única incompleta
+  const fundo = Math.min(...b.map(t => t.z))
+  assert.equal(dir.filter(t => t.z === fundo).length, 1); assert.equal(esq.filter(t => t.z === fundo).length, 3)
+})
+test('tenda, sapateiras e lixeira ficam no fundo, dentro do terreno e sem bater entre si', () => {
+  const caixas = [[TENDA.x, TENDA.z, 1.5, 1.5], [LIXEIRA.x, LIXEIRA.z, 0.45, 0.2], ...SAPATEIRAS.map(([x, z]) => [x, z, 1.1, 0.6])]
+  assert.equal(SAPATEIRAS.length, 2)
+  for (const [x, z, w, d] of caixas) { assert.ok(z < -TERRENO.lateral / 4); assert.ok(Math.abs(x) + w < TERRENO.frente / 2); assert.ok(z - d > -TERRENO.lateral / 2 + 0.2) }
+  for (let i = 0; i < caixas.length; i++) for (let j = 0; j < i; j++) {
+    const [a, b] = [caixas[i], caixas[j]]
+    assert.ok(Math.abs(a[0] - b[0]) >= a[2] + b[2] + 0.5 || Math.abs(a[1] - b[1]) >= a[3] + b[3] + 0.5, `${i} ${j}`)
+  }
 })
 test('lixeira usa exatamente os bambus pedidos', () => {
   assert.deepEqual(Object.fromEntries(listaDeCorte(criarLixeira().pecas).map(x => [x.comprimento.toFixed(2), x.qtd])), { '0.80': 6, '0.40': 3, '0.90': 2 })

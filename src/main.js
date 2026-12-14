@@ -17,7 +17,7 @@ import { criarBarracas, criarCerca, criarPessoa } from './acampamento.js'
 import { TEMPO, criarClima } from './clima.js'
 import { criarMoveis } from './moveis3d.js'
 import { BARRACA } from './modelo.js'
-import { BASES, LIXEIRA, SAPATEIRA, SOMBRITE, TENDA } from './moveis.js'
+import { BASES, LIXEIRA, SAPATEIRA, SAPATEIRAS, SOMBRITE, TENDA } from './moveis.js'
 import { cotasMoveis, cotasPortal, cotasTerreno, metros } from './cotas.js'
 import { criarUI } from './ui.js'
 
@@ -113,7 +113,7 @@ function marcarAlvo() {
   }
   if (q.bandeira) return
   // móveis têm origem própria; o portal fica na origem deste grupo
-  if (q.movel) gAlvo.position.set(BASES[q.movel][0], 0, BASES[q.movel][1] - ORIGEM.z)
+  if (q.movel) { const [bx, bz] = q.base || BASES[q.movel]; gAlvo.position.set(bx, 0, bz - ORIGEM.z) }
   else gAlvo.position.set(0, 0, 0)
   if (q.centro) return etiqueta(q.etiqueta, q.centro)
   const meio = q.a.map((v, i) => (v + q.b[i]) / 2)
@@ -156,10 +156,10 @@ const VISTAS = {
   terreno: [[-17, 15, 18], [0, 0, -7]],
   topo: [[0, 34, -6.1], [0, 0, -6.2]],
   andar: [[0, 1.6, 3.4], [0, 1.52, 2.6]],
-  tenda: [[0, 1.6, 4.6], [0, 1.15, 0.2]].map(noCampo),
-  aberta: [[0, 1.5, 2.55], [0, 0.95, 0]].map(noCampo),
-  sapateira: [[SAPATEIRA.x - 1.55, 1.8, 2.75], [SAPATEIRA.x - 0.05, 0.82, SAPATEIRA.z]].map(noCampo),
-  lixeira: [[LIXEIRA.x + 0.75, 1.35, 1.35], [LIXEIRA.x, 0.36, LIXEIRA.z]].map(noCampo),
+  tenda: [[TENDA.x, 1.6, TENDA.z + 3.95], [TENDA.x, 1.15, TENDA.z - 0.45]].map(noCampo),
+  aberta: [[TENDA.x, 1.5, TENDA.z + 1.9], [TENDA.x, 0.95, TENDA.z - 0.65]].map(noCampo),
+  sapateira: [[SAPATEIRA.x - 1.55, 1.8, SAPATEIRA.z + 2.9], [SAPATEIRA.x - 0.05, 0.82, SAPATEIRA.z]].map(noCampo),
+  lixeira: [[LIXEIRA.x + 0.75, 1.35, LIXEIRA.z + 1.5], [LIXEIRA.x, 0.36, LIXEIRA.z]].map(noCampo),
 }
 const DENTRO = new Set(['andar', 'tenda', 'sapateira', 'lixeira']), CARTAO = { tenda: 1, sapateira: 1, lixeira: 1 }
 let voo = null, fator = 1, andando = false
@@ -251,10 +251,10 @@ function acertar() {
 const segA = new THREE.Vector3(), segB = new THREE.Vector3()
 function porPerto(movel) {
   let melhor = 0.04 ** 2, achou
-  const [bx, bz] = BASES[movel]
   for (const m of moveis.malhas) {
     const q = m.userData.peca
     if (q?.movel !== movel || !q.a) continue
+    const [bx, bz] = q.base || BASES[movel]
     const d = raio.ray.distanceSqToSegment(segA.set(q.a[0] + bx, q.a[1], q.a[2] + bz), segB.set(q.b[0] + bx, q.b[1], q.b[2] + bz))
     if (d < melhor) { melhor = d; achou = { m, q } }
   }
@@ -327,7 +327,7 @@ function pararDeAndar() {
 // Obstáculos em planta: [x, z, meia largura, meio fundo]
 const LADO = TENDA.lado / 2
 function obstaculos() {
-  const o = [[SAPATEIRA.x, SAPATEIRA.z, 1.15, 0.48], [LIXEIRA.x, LIXEIRA.z, 0.5, 0.25]]
+  const o = [...SAPATEIRAS.map(([x, z]) => [x, z, 1.15, 0.48]), [LIXEIRA.x, LIXEIRA.z, 0.5, 0.25]]
   if (S.ver.barracas) for (const b of vagas.slice(0, S.nBarracas)) o.push([b.x, b.z, BARRACA.largura / 2 - 0.16, BARRACA.fundo / 2 - 0.16])
   if (S.ver.sombrite) for (const x of [-1, 1]) for (const z of [SOMBRITE.z0, SOMBRITE.z1]) o.push([x * SOMBRITE.x, z, 0.1, 0.1])
   for (const q of S.portal.pecas) if (q.tipo === 'pontalete') o.push([q.a[0], q.a[2] + ORIGEM.z, q.d / 2, q.d / 2])

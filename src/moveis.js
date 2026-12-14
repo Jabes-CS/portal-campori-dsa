@@ -2,13 +2,16 @@
 // Cada móvel usa coordenadas próprias (origem no chão, no centro do móvel).
 import { TERRENO } from './modelo.js'
 
-export const TENDA = { x: 0, z: 0.65, lado: 3, parede: 2.1, cume: 2.75, mesa: { largura: 2, fundo: 0.7, altura: 0.75, z: -0.65 } }
-export const LIXEIRA = { x: -3.3, z: -0.15, enterro: 0.2 }
+// Tudo no fundo: o meio do terreno fica livre para a formatura.
+export const TENDA = { x: 0, z: -7.0, lado: 3, parede: 2.1, cume: 2.75, mesa: { largura: 2, fundo: 0.7, altura: 0.75, z: -0.65 } }
+export const LIXEIRA = { x: 3.2, z: -7.9, enterro: 0.2 }
 export const SAPATEIRA = {
-  x: 3.35, z: -0.15, andares: 3, largura: 2.2, meioX: 1.03, meioZ: 0.36, altura: 2.0, enterro: 0.5,
+  x: 6.1, z: -7.0, andares: 3, largura: 2.2, meioX: 1.03, meioZ: 0.36, altura: 2.0, enterro: 0.5,
   dPontalete: 0.07, dX: 0.04, dBarra: 0.03, angulo: 25 * Math.PI / 180, primeiro: 0.36, passo: 0.42,
   numeros: [43, 38, 36, 35, 42, 39, 40, 37],
 }
+// Duas sapateiras iguais, lado a lado no fundo da direita, onde sobra espaço sem barraca.
+export const SAPATEIRAS = [[SAPATEIRA.x, SAPATEIRA.z], [9.35, SAPATEIRA.z]]
 export const SOMBRITE = { x: TERRENO.frente / 2 - 0.08, z0: -TERRENO.lateral / 2 + 0.09, z1: 6.45, altura: 4.8, enterro: 1.2, d: 0.14, flechaX: 1.0, flechaZ: 0.5 }
 
 const dist = (a, b) => Math.hypot(...a.map((v, i) => v - b[i]))

@@ -1,6 +1,6 @@
 // Painel lateral. Recebe o estado e devolve ações; não conhece Three.js.
 import { TIPOS, PADRAO, MAQUETE, BARRACA, TERRENO, materiais } from './modelo.js'
-import { LIXEIRA, PECAS, REFLETOR, SAPATEIRA, SOMBRITE, TENDA, criarLixeira, criarSapateira, listaDeCorte, sombrite } from './moveis.js'
+import { LIXEIRA, PECAS, REFLETOR, SAPATEIRA, SAPATEIRAS, SOMBRITE, TENDA, criarLixeira, criarSapateira, listaDeCorte, sombrite } from './moveis.js'
 import { metros } from './cotas.js'
 
 const $ = s => document.querySelector(s)
@@ -19,10 +19,10 @@ const CAMPOS = [
 
 const tabela = (item, sel, pecas) => `<table class="lista-pecas"><thead><tr><th>Peça</th><th>Ø</th><th>Tamanho</th><th>Qtd.</th></tr></thead><tbody>
   ${listaDeCorte(pecas).map(x => `<tr><td><button data-tipo="${item}|${x.nome}" aria-pressed="${sel === `${item}|${x.nome}`}">${x.nome}</button></td><td>${cm(x.d)}</td><td>${metros(x.comprimento)}</td><td>${x.qtd}</td></tr>`).join('')}</tbody></table>`
-const SAP = criarSapateira(), LIX = criarLixeira(), SOM = sombrite(), PARES = SAP.sapatos.length
+const SAP = criarSapateira(), LIX = criarLixeira(), SOM = sombrite(), PARES = SAP.sapatos.length, NSAP = SAPATEIRAS.length
 const CARTOES = {
   tenda: ['Tenda de lanches', 'Bolachas, suco de caixinha, água e copos.'],
-  sapateira: ['Sapateira com varal', `${SAPATEIRA.andares} andares, sapatos na frente e atrás. Cabem ${PARES} pares.`],
+  sapateira: ['Sapateiras com varal', `São ${NSAP} iguais, no fundo. ${SAPATEIRA.andares} andares, sapatos na frente e atrás. Cabem ${PARES} pares em cada.`],
   lixeira: ['Lixeira dupla', '11 bambus e dois sacos, lado a lado.'],
   sombrite: ['Sombrite', `Cobre ${num(SOM.largura, 1)} × ${num(SOM.fundo, 1)} m sobre as barracas.`],
 }
@@ -84,13 +84,14 @@ export function criarUI(acoes) {
     },
     moveis() {
       const bambus = SAP.pecas.filter(q => q.mat === 'bambu'), total = bambus.reduce((s, q) => s + q.comprimento, 0), gente = S.nBarracas * BARRACA.pessoas
-      return `${fichaMovel() || '<p style="margin-bottom:16px">Clique em uma peça na cena para ver o tamanho dela. Clique em um nome abaixo para destacar todas as iguais.</p>'}<h2 id="m-sapateira">Sapateira com varal</h2>
+      return `${fichaMovel() || '<p style="margin-bottom:16px">Clique em uma peça na cena para ver o tamanho dela. Clique em um nome abaixo para destacar todas as iguais.</p>'}<h2 id="m-sapateira">Sapateiras com varal</h2>
+        <p>São <strong>${NSAP} sapateiras iguais</strong>, lado a lado no fundo da direita. A lista abaixo é de uma delas.</p>
         <p>${metros(SAP.medidas.largura)} de largura, ${metros(SAP.medidas.fundo)} de fundo e ${metros(SAP.medidas.altura)} de altura. Cada andar tem duas rampas cruzadas em X, com uma trava embaixo para o sapato não escorregar.</p>
         ${tabela('sapateira', S.tipo, SAP.pecas)}
         <p style="margin-top:10px"><strong>${bambus.length} bambus</strong>, ${num(total, 0)} m no total. Os pontaletes entram ${num(SAPATEIRA.enterro * 100, 0)} cm na terra. São ${SAP.nos.length} amarras, cerca de ${SAP.medidas.corda} m de corda, e ${SAP.medidas.varal} m de cordão no varal.</p>
         <h3>Quantos sapatos cabem</h3>
-        <p><strong>${PARES} pares</strong>: ${PARES / 6} por fileira, 2 fileiras por andar, ${SAPATEIRA.andares} andares. A conta mistura os números ${[...SAPATEIRA.numeros].sort((a, b) => a - b).join(', ')}.</p>
-        ${gente > PARES ? `<div class="aviso"><p>Com as barracas cheias são ${gente} pessoas. Para um par de cada uma, seriam ${Math.ceil(gente / PARES)} sapateiras iguais a esta.</p></div>` : ''}
+        <p><strong>${PARES} pares</strong> em cada uma, ${NSAP * PARES} nas ${NSAP}: ${PARES / 6} por fileira, 2 fileiras por andar, ${SAPATEIRA.andares} andares. A conta mistura os números ${[...SAPATEIRA.numeros].sort((a, b) => a - b).join(', ')}.</p>
+        ${gente > NSAP * PARES ? `<div class="aviso"><p>Com as barracas cheias são ${gente} pessoas. Para um par de cada uma, seriam ${Math.ceil(gente / PARES)} sapateiras iguais a esta.</p></div>` : ''}
         <h2 id="m-lixeira" style="margin-top:28px">Lixeira dupla</h2>
         ${tabela('lixeira', S.tipo, LIX.pecas)}
         <p style="margin-top:10px">Os pés entram ${num(LIXEIRA.enterro * 100, 0)} cm na terra, e a boca fica a ${num((0.8 - LIXEIRA.enterro) * 100, 0)} cm do chão.</p>

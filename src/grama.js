@@ -23,7 +23,8 @@ export function criarGrama(cena, origem) {
     g.filter = 'none'; g.fillStyle = '#767676'; g.fillRect(0, 0, 1024, 1024)
     g.fillStyle = '#fff'; ret(0, 0, TERRENO.frente, TERRENO.lateral)
     g.filter = 'blur(9px)'; g.fillStyle = 'rgba(70,70,70,.8)'
-    ret(0, 4, 1.8, 7); ret(0, 1.9, 9, 0.8); ret(0, -1.2, 9, 0.8); ret(0, -3.3, 1.6, 4); ret(0, origem.z + 3, 3, 4)
+    // trilha do portal até a tenda, corredores das portas e o chão pisado em volta das sapateiras
+    ret(0, 0.5, 1.8, 13); ret(0, 1.95, 23, 0.8); ret(0, -5.2, 23, 0.8); ret(7.7, -6.2, 6.5, 1.6); ret(0, origem.z + 3, 3, 4)
     g.filter = 'blur(2px)'; g.fillStyle = '#000'
     for (const b of barracas) ret(b.x, b.z, BARRACA.largura - 0.15, BARRACA.fundo - 0.15)
     ret(TENDA.x, TENDA.z, TENDA.lado, TENDA.lado)
